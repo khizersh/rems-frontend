@@ -353,7 +353,7 @@ const AddPurchaseOrder = () => {
                             Subtotal
                           </label>
                           <div className="p-2 bg-green-50 border border-green-200 rounded-lg text-sm font-semibold text-green-700">
-                            ₹{(item.rate * item.quantity).toLocaleString()}
+                            {(item.rate * item.quantity).toLocaleString()}
                           </div>
                         </div>
 
@@ -380,7 +380,7 @@ const AddPurchaseOrder = () => {
               <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-5 py-3 inline-flex items-center">
                 <FaMoneyBillWave className="mr-2 text-emerald-600" style={{ fontSize: "16px" }} />
                 <span className="text-sm font-bold text-emerald-800">
-                  Grand Total: ₹{formData.totalAmount.toLocaleString()}
+                  Grand Total: {formData.totalAmount.toLocaleString()}
                 </span>
               </div>
             </div>

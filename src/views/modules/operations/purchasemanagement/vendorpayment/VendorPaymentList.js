@@ -127,7 +127,7 @@ export default function VendorPaymentList() {
       field: "amount",
       render: (amount) => (
         <span className="font-semibold text-green-600">
-          ₹{amount?.toLocaleString() || 0}
+          {amount?.toLocaleString() || 0}
         </span>
       ),
     },
@@ -165,7 +165,7 @@ export default function VendorPaymentList() {
       "Payment Information": {
         "Payment ID": data?.id,
         "Payment Date": data?.paymentDate,
-        Amount: `₹${data?.amount?.toLocaleString() || 0}`,
+        Amount: `${data?.amount?.toLocaleString() || 0}`,
         "Payment Mode": data?.paymentMode?.replace("_", " "),
         "Reference Number": data?.referenceNumber || "N/A",
       },
@@ -201,9 +201,9 @@ export default function VendorPaymentList() {
 
   const formatCurrency = (amount) => {
     try {
-      return `₹ ${parseFloat(amount || 0).toLocaleString()}`;
+      return `${parseFloat(amount || 0).toLocaleString()}`;
     } catch (e) {
-      return `₹ ${amount}`;
+      return `${amount}`;
     }
   };
 

@@ -426,7 +426,7 @@ export default function PropertyPurchaseDetail() {
           <div className="xl:col-span-2">
             <div className="rounded-xl border border-emerald-100 bg-white/90 p-3 shadow-sm h-full">
               <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                Doc No
+                Comments
               </label>
               <input
                 type="text"

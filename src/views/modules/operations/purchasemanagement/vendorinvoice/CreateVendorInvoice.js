@@ -552,7 +552,7 @@ const CreateVendorInvoice = () => {
                   </label>
                   <input
                     type="text"
-                    value={`₹${(item.amount || 0).toLocaleString()}`}
+                    value={`${(item.amount || 0).toLocaleString()}`}
                     className="w-full p-2 border rounded-lg text-sm bg-gray-100 font-semibold"
                     readOnly
                   />
@@ -574,7 +574,7 @@ const CreateVendorInvoice = () => {
                 </label>
                 <input
                   type="text"
-                  value={`₹${(formData.totalAmount || 0).toLocaleString()}`}
+                  value={`${(formData.totalAmount || 0).toLocaleString()}`}
                   className="w-full p-2 border rounded-lg text-sm bg-gray-100 font-bold text-lg text-right"
                   readOnly
                 />

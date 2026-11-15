@@ -101,12 +101,12 @@ const VendorInvoiceDetails = () => {
     { 
       header: "Rate", 
       field: "rate",
-      render: (rate) => `₹${rate?.toLocaleString() || 0}`
+      render: (rate) => `${rate?.toLocaleString() || 0}`
     },
     { 
       header: "Amount", 
       field: "amount",
-      render: (amount) => `₹${amount?.toLocaleString() || 0}`
+      render: (amount) => `${amount?.toLocaleString() || 0}`
     },
     { header: "Created Date", field: "createdDate" },
   ];
@@ -116,7 +116,7 @@ const VendorInvoiceDetails = () => {
     { 
       header: "Amount Paid", 
       field: "amountPaid",
-      render: (amount) => `₹${amount?.toLocaleString() || 0}`
+      render: (amount) => `${amount?.toLocaleString() || 0}`
     },
     { header: "Payment Date", field: "paymentDate" },
     { header: "Payment Method", field: "paymentMethod" },
@@ -233,19 +233,19 @@ const VendorInvoiceDetails = () => {
                   <div className="flex justify-between">
                     <span className="font-semibold text-blueGray-600">Total Amount:</span>
                     <span className="text-blueGray-700 text-lg font-bold">
-                      ₹{invoiceDetails.invoice.totalAmount?.toLocaleString() || 0}
+                      {invoiceDetails.invoice.totalAmount?.toLocaleString() || 0}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="font-semibold text-blueGray-600">Paid Amount:</span>
                     <span className="text-green-600 text-lg font-bold">
-                      ₹{invoiceDetails.invoice.paidAmount?.toLocaleString() || 0}
+                      {invoiceDetails.invoice.paidAmount?.toLocaleString() || 0}
                     </span>
                   </div>
                   <div className="flex justify-between border-t pt-3">
                     <span className="font-semibold text-blueGray-600">Pending Amount:</span>
                     <span className="text-red-600 text-lg font-bold">
-                      ₹{invoiceDetails.invoice.pendingAmount?.toLocaleString() || 0}
+                      {invoiceDetails.invoice.pendingAmount?.toLocaleString() || 0}
                     </span>
                   </div>
                 </div>

@@ -444,7 +444,7 @@ const UpdateVendorInvoice = () => {
                   </label>
                   <input
                     type="text"
-                    value={`₹${(item.amount || 0).toLocaleString()}`}
+                    value={`${(item.amount || 0).toLocaleString()}`}
                     className="px-3 py-2 text-blueGray-500 bg-blueGray-100 rounded-lg text-sm w-full border font-semibold"
                     readOnly
                   />
@@ -462,7 +462,7 @@ const UpdateVendorInvoice = () => {
                 </label>
                 <input
                   type="text"
-                  value={`₹${(formData.totalAmount || 0).toLocaleString()}`}
+                  value={`${(formData.totalAmount || 0).toLocaleString()}`}
                   className="px-3 py-3 text-blueGray-600 bg-blueGray-100 rounded-lg text-sm w-full border font-bold text-lg text-right"
                   readOnly
                 />

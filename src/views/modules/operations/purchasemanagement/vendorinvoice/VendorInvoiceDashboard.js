@@ -208,7 +208,7 @@ export default function VendorInvoiceDashboard() {
                       Pending Amount
                     </h5>
                     <span className="font-semibold text-lg text-white">
-                      ₹{dashboardStats.totalPendingAmount.toLocaleString()}
+                      {dashboardStats.totalPendingAmount.toLocaleString()}
                     </span>
                   </div>
                   <div className="relative w-auto pl-4 flex-initial">
@@ -230,7 +230,7 @@ export default function VendorInvoiceDashboard() {
                       Total Paid Amount
                     </h5>
                     <span className="font-semibold text-lg text-white">
-                      ₹{dashboardStats.totalPaidAmount.toLocaleString()}
+                      {dashboardStats.totalPaidAmount.toLocaleString()}
                     </span>
                   </div>
                   <div className="relative w-auto pl-4 flex-initial">
@@ -352,7 +352,7 @@ export default function VendorInvoiceDashboard() {
                 <h4 className="font-semibold text-blueGray-700">Pending Collection</h4>
                 <div className="mt-2">
                   <div className="text-lg font-bold text-yellow-600">
-                    ₹{dashboardStats.totalPendingAmount.toLocaleString()}
+                    {dashboardStats.totalPendingAmount.toLocaleString()}
                   </div>
                   <p className="text-xs text-blueGray-500">Outstanding amount</p>
                 </div>
@@ -362,7 +362,7 @@ export default function VendorInvoiceDashboard() {
                 <h4 className="font-semibold text-blueGray-700">Average Invoice</h4>
                 <div className="mt-2">
                   <div className="text-lg font-bold text-purple-600">
-                    ₹{dashboardStats.totalInvoices > 0 
+                    {dashboardStats.totalInvoices > 0 
                       ? Math.round((dashboardStats.totalPaidAmount + dashboardStats.totalPendingAmount) / dashboardStats.totalInvoices).toLocaleString()
                       : 0
                     }

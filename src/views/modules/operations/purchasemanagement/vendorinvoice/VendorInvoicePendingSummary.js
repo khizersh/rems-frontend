@@ -110,14 +110,14 @@ export default function VendorInvoicePendingSummary() {
     { 
       header: "Total Invoice Amount", 
       field: "totalInvoiceAmount",
-      render: (amount) => `₹${amount?.toLocaleString() || 0}`
+      render: (amount) => `${amount?.toLocaleString() || 0}`
     },
     { 
       header: "Total Paid", 
       field: "totalPaidAmount",
       render: (amount) => (
         <span className="text-green-600 font-semibold">
-          ₹{amount?.toLocaleString() || 0}
+          {amount?.toLocaleString() || 0}
         </span>
       )
     },
@@ -126,7 +126,7 @@ export default function VendorInvoicePendingSummary() {
       field: "totalPendingAmount",
       render: (amount) => (
         <span className={`font-semibold ${amount > 0 ? 'text-red-600' : 'text-gray-600'}`}>
-          ₹{amount?.toLocaleString() || 0}
+          {amount?.toLocaleString() || 0}
         </span>
       )
     },
@@ -275,7 +275,7 @@ export default function VendorInvoicePendingSummary() {
                         Total Pending Amount
                       </h5>
                       <span className="font-semibold text-xl text-white">
-                        ₹{totalPendingAmount.toLocaleString()}
+                        {totalPendingAmount.toLocaleString()}
                       </span>
                     </div>
                     <div className="relative w-auto pl-4 flex-initial">
@@ -305,7 +305,7 @@ export default function VendorInvoicePendingSummary() {
           <div className="flex flex-wrap">
             <div className="w-full lg:w-1/2 px-4">
               <div className="text-sm text-blueGray-600">
-                <strong>Summary:</strong> {stats.vendorsWithPending} out of {stats.totalVendors} vendors have pending payments totaling ₹{totalPendingAmount.toLocaleString()}
+                <strong>Summary:</strong> {stats.vendorsWithPending} out of {stats.totalVendors} vendors have pending payments totaling {totalPendingAmount.toLocaleString()}
               </div>
             </div>
             <div className="w-full lg:w-1/2 px-4">

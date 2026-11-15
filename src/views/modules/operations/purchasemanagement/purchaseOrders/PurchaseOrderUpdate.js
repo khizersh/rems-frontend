@@ -431,7 +431,7 @@ const PurchaseOrderUpdate = () => {
                           Subtotal
                         </label>
                         <div className="p-2 bg-green-50 border border-green-200 rounded-lg text-sm font-semibold text-green-700">
-                          ₹{(item.rate * item.quantity).toLocaleString()}
+                          {(item.rate * item.quantity).toLocaleString()}
                         </div>
                       </div>
 

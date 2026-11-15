@@ -156,8 +156,8 @@ export default function VendorInvoiceList() {
     const formattedItems = (data?.invoiceItemList || []).map((item) => ({
       "Item Name": item.itemName || `Item #${item.grnItemId}`,
       Quantity: item.quantity,
-      Rate: `₹${item.rate?.toLocaleString() || 0}`,
-      Amount: `₹${item.amount?.toLocaleString() || 0}`,
+      Rate: `${item.rate?.toLocaleString() || 0}`,
+      Amount: `${item.amount?.toLocaleString() || 0}`,
     }));
 
     const formattedDetails = {
@@ -168,9 +168,9 @@ export default function VendorInvoiceList() {
         Status: data?.status,
       },
       "Amount Details": {
-        "Total Amount": `₹${data?.totalAmount?.toLocaleString() || 0}`,
-        "Paid Amount": `₹${data?.paidAmount?.toLocaleString() || 0}`,
-        "Pending Amount": `₹${data?.pendingAmount?.toLocaleString() || 0}`,
+        "Total Amount": `${data?.totalAmount?.toLocaleString() || 0}`,
+        "Paid Amount": `${data?.paidAmount?.toLocaleString() || 0}`,
+        "Pending Amount": `${data?.pendingAmount?.toLocaleString() || 0}`,
       },
       "Reference Info": {
         Project: data?.projectName || `Project #${data?.projectId}`,

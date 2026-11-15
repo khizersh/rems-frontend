@@ -126,7 +126,7 @@ const CreateVendorPayment = () => {
 
       const accounts = (response?.data || []).map((acc) => ({
         ...acc,
-        displayName: `${acc.name} - ${acc.bankName} (₹${acc.totalAmount?.toLocaleString() || 0})`,
+        displayName: `${acc.name} - ${acc.bankName} (${acc.totalAmount?.toLocaleString() || 0})`,
       }));
 
       setOrgAccounts(accounts);
@@ -205,7 +205,7 @@ const CreateVendorPayment = () => {
     if (formData.amount > pendingAmount) {
       return notifyError(
         "Payment amount exceeds pending amount",
-        `Maximum allowed: ₹${pendingAmount.toLocaleString()}`,
+        `Maximum allowed: ${pendingAmount.toLocaleString()}`,
         4000
       );
     }
@@ -221,7 +221,7 @@ const CreateVendorPayment = () => {
     if (selectedAccount && formData.amount > selectedAccount.balance) {
       return notifyError(
         "Insufficient balance in selected account",
-        `Available balance: ₹${selectedAccount.balance?.toLocaleString()}`,
+        `Available balance: ${selectedAccount.balance?.toLocaleString()}`,
         4000
       );
     }
@@ -341,8 +341,8 @@ const CreateVendorPayment = () => {
                 <option value="">Select Invoice...</option>
                 {invoices.map((invoice) => (
                   <option key={invoice.id} value={invoice.id}>
-                    {invoice.invoiceNumber} - ₹{invoice.totalAmount?.toLocaleString()} 
-                    (Pending: ₹{invoice.pendingAmount?.toLocaleString()}) - {invoice.vendorName}
+                    {invoice.invoiceNumber} - {invoice.totalAmount?.toLocaleString()} 
+                    (Pending: {invoice.pendingAmount?.toLocaleString()}) - {invoice.vendorName}
                   </option>
                 ))}
               </select>
@@ -382,21 +382,21 @@ const CreateVendorPayment = () => {
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Total Amount</label>
                     <div className="w-full p-2 border rounded-lg text-sm bg-gray-100">
-                      ₹{invoiceDetails.totalAmount?.toLocaleString() || 0}
+                      {invoiceDetails.totalAmount?.toLocaleString() || 0}
                     </div>
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Paid Amount</label>
                     <div className="w-full p-2 border rounded-lg text-sm bg-gray-100 text-green-600 font-medium">
-                      ₹{invoiceDetails.paidAmount?.toLocaleString() || 0}
+                      {invoiceDetails.paidAmount?.toLocaleString() || 0}
                     </div>
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Pending Amount</label>
                     <div className="w-full p-2 border rounded-lg text-sm bg-red-50 text-red-600 font-bold">
-                      ₹{invoiceDetails.pendingAmount?.toLocaleString() || 0}
+                      {invoiceDetails.pendingAmount?.toLocaleString() || 0}
                     </div>
                   </div>
                 </div>
@@ -456,7 +456,7 @@ const CreateVendorPayment = () => {
                 />
                 {invoiceDetails && (
                   <p className="text-xs text-gray-500 mt-1">
-                    Max: ₹{invoiceDetails.pendingAmount?.toLocaleString()}
+                    Max: {invoiceDetails.pendingAmount?.toLocaleString()}
                   </p>
                 )}
               </div>

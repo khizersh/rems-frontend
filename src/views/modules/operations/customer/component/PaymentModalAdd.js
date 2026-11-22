@@ -19,6 +19,9 @@ const PaymentModal = ({
   onRemoveDetailRow,
   onRemoveAccountRow,
   onSubmit,
+  editMode = false,
+  editPayment = null,
+  showAccountSection = true,
 }) => {
   const { setLoading } = useContext(MainContext);
   const [remainingAmountState, setRemainingAmountState] = useState(0);
@@ -82,6 +85,32 @@ const PaymentModal = ({
   const customerPaymentDetails = fields?.customerPaymentDetails || [];
   const organizationAccountDetails = fields?.organizationAccountDetails || [];
 
+  const editTotal = customerPaymentDetails.reduce(
+    (sum, item) => sum + (parseFloat(item.amount) || 0),
+    0
+  );
+  const allocatedTotal = organizationAccountDetails.reduce(
+    (sum, item) => sum + (parseFloat(item.amount) || 0),
+    0
+  );
+  const unallocated = editTotal - allocatedTotal;
+  const originalAmount = editMode
+    ? editPayment?.amount
+    : selectedPayment?.totalAmount;
+  const secondCardLabel = !editMode
+    ? "Remaining Amount"
+    : showAccountSection
+    ? "Unallocated To Accounts"
+    : "New Payment Total";
+  const secondCardValue = !editMode
+    ? remainingAmountState
+    : showAccountSection
+    ? unallocated
+    : editTotal;
+  const secondCardInvalid = editMode
+    ? showAccountSection && Math.abs(unallocated) > 0.009
+    : remainingAmountState < 0;
+
   return (
     <>
       <div
@@ -97,7 +126,9 @@ const PaymentModal = ({
                 {formTitle}
               </h2>
               <p className="text-xs text-blueGray-500 mt-1">
-                Record installment details and post them to organization accounts.
+                {editMode
+                  ? "Update payment methods, amounts and account allocations."
+                  : "Record installment details and post them to organization accounts."}
               </p>
             </div>
             <button
@@ -115,10 +146,10 @@ const PaymentModal = ({
             <div className="w-full lg:w-6/12 p-2">
               <div className="bg-blueGray-50 border border-blueGray-200 rounded p-4">
                 <p className="text-xs uppercase tracking-wide text-blueGray-500 font-bold mb-2">
-                  Original Amount
+                  {editMode ? "Original Payment Amount" : "Original Amount"}
                 </p>
                 <p className="text-2xl font-bold text-blueGray-700">
-                  {formatAmount(selectedPayment?.totalAmount)}
+                  {formatAmount(originalAmount)}
                 </p>
               </div>
             </div>
@@ -126,15 +157,20 @@ const PaymentModal = ({
             <div className="w-full lg:w-6/12 p-2">
               <div className="bg-blueGray-50 border border-blueGray-200 rounded p-4">
                 <p className="text-xs uppercase tracking-wide text-blueGray-500 font-bold mb-2">
-                  Remaining Amount
+                  {secondCardLabel}
                 </p>
                 <p
                   className={`text-2xl font-bold ${
-                    remainingAmountState < 0 ? "text-red-600" : "text-green-600"
+                    secondCardInvalid ? "text-red-600" : "text-green-600"
                   }`}
                 >
-                  {formatAmount(remainingAmountState)}
+                  {formatAmount(secondCardValue)}
                 </p>
+                {editMode && showAccountSection && (
+                  <p className="text-xs text-blueGray-500 mt-1">
+                    New payment total: {formatAmount(editTotal)}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -352,6 +388,7 @@ const PaymentModal = ({
             ))}
           </div>
 
+          {showAccountSection && (
           <div className="mt-4 border border-blueGray-200 rounded-12 p-4 shadow">
             <div className="flex justify-between items-center border-b border-blueGray-200 py-3 mb-4">
               <div>
@@ -442,6 +479,7 @@ const PaymentModal = ({
               </div>
             ))}
           </div>
+          )}
         </div>
 
         <div className="px-6 py-4 border-t border-blueGray-200 bg-blueGray-50">
@@ -458,7 +496,7 @@ const PaymentModal = ({
               type="submit"
               className="bg-lightBlue-500 items-center text-white active:bg-lightBlue-600 font-bold uppercase text-xs px-4 py-2 rounded shadow hover:shadow-md outline-none focus:outline-none ease-linear transition-all duration-150"
             >
-              Pay Installment
+              {editMode ? "Update Payment" : "Pay Installment"}
             </button>
           </div>
         </div>

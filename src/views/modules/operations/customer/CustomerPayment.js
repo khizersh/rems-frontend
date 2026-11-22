@@ -41,6 +41,8 @@ export default function CustomerPayment() {
   const { customerAccountId } = useParams();
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [isFormModalOpenFetch, setIsFormModalOpenFetch] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingPayment, setEditingPayment] = useState(null);
   const [isFormModalOpenPostAccount, setIsFormModalOpenPostAccount] =
     useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -694,30 +696,224 @@ export default function CustomerPayment() {
   };
 
   const OnDelete = async (payment) => {
-    try {
-      if (payment?.paymentAddedToAccount === true)
-        return notifyError(
-          "Can't be deleted!",
-          "Already posted to account",
-          4000
-        );
+    const confirmed = window.confirm(
+      payment?.paymentAddedToAccount === true
+        ? "This payment is deposited to organization accounts. Deleting it will reverse the customer balance, account totals and journal entries. Are you sure you want to delete it?"
+        : "Are you sure you want to delete This Payment?"
+    );
+    if (!confirmed) return;
 
+    try {
       setLoading(true);
 
-      const confirmed = window.confirm(
-        "Are you sure you want to delete This Payment?"
-      );
-      if (!confirmed) return;
-
-      const response = await httpService.post(
-        "/customerPayment/deleteUnPostedPayment",
-        payment
-      );
+      const response = await httpService.post("/customerPayment/deletePayment", {
+        id: payment.id,
+      });
 
       await fetchCustomerPaymentsAndScheduleAndCustomerAccount();
-      await notifySuccess(response?.data, 4000);
+      notifySuccess(response?.responseMessage || "Payment deleted", 4000);
     } catch (error) {
-      notifyError(error.err, "", 4000);
+      notifyError(error.message, error.data, 4000);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resetEditState = () => {
+    setPayInstallment((prev) => ({
+      ...prev,
+      id: 0,
+      receivedAmount: 0,
+      paymentType: "CASH",
+      serialNo: 0,
+      customerPaymentDetails: [
+        {
+          amount: 0,
+          paymentType: "CASH",
+          chequeNo: null,
+          chequeDate: null,
+          customerPaymentReason: null,
+          createdDate: new Date().toISOString().slice(0, 16),
+        },
+      ],
+      organizationAccountDetails: [],
+    }));
+  };
+
+  const closeEditModal = () => {
+    setBackdrop(false);
+    setIsEditModalOpen(false);
+    setEditingPayment(null);
+    resetEditState();
+  };
+
+  const onEditPayment = async (payment) => {
+    try {
+      setLoading(true);
+      const response = await httpService.get(
+        `/customerPayment/paymentDetails/${payment.id}`
+      );
+      const data = response?.data || {};
+      const loadedPayment = data.payment || payment;
+      const deposited = loadedPayment.paymentAddedToAccount === true;
+      const toInputDate = (value) => (value ? value.slice(0, 16) : "");
+
+      const details = (data.paymentDetails || []).map((detail) => ({
+        amount: detail.amount,
+        paymentType: detail.paymentType || "CASH",
+        customerPaymentReason: detail.customerPaymentReason || "",
+        chequeNo: detail.chequeNo || "",
+        chequeDate: toInputDate(detail.chequeDate),
+        createdDate: toInputDate(detail.createdDate),
+      }));
+
+      // Prefer allocations from the payment list item; fall back to the fresh details response
+      const listAllocations = Array.isArray(payment?.organizationAccountDetails)
+        ? payment.organizationAccountDetails
+        : [];
+      const sourceAllocations =
+        listAllocations.length > 0
+          ? listAllocations
+          : data.organizationAccountDetails || [];
+
+      const accounts = deposited
+        ? sourceAllocations.map((account) => ({
+            organizationAcctId: account.organizationAcctId,
+            amount: account.amount,
+            createdDate: toInputDate(account.createdDate),
+          }))
+        : [];
+
+      setPayInstallment((prev) => ({
+        ...prev,
+        id: loadedPayment.id,
+        customerPaymentDetails:
+          details.length > 0
+            ? details
+            : [{ amount: 0, paymentType: "CASH", chequeNo: "", chequeDate: "" }],
+        organizationAccountDetails: accounts,
+      }));
+      setEditingPayment(loadedPayment);
+      setBackdrop(true);
+      setIsEditModalOpen(true);
+    } catch (error) {
+      notifyError(error.message, error.data, 4000);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEditSubmit = async () => {
+    const deposited = editingPayment?.paymentAddedToAccount === true;
+    const details = payInstallment.customerPaymentDetails || [];
+
+    if (details.length === 0) {
+      return notifyError(
+        "Invalid Payment!",
+        "At least one payment method is required",
+        4000
+      );
+    }
+
+    for (const detail of details) {
+      if (!(parseFloat(detail.amount) > 0)) {
+        return notifyError(
+          "Invalid Amount!",
+          "Each payment method amount should be greater than 0",
+          4000
+        );
+      }
+      if (!detail.paymentType) {
+        return notifyError(
+          "Invalid Payment Type!",
+          "Please select a payment type for each method",
+          4000
+        );
+      }
+      if (
+        detail.paymentType === "CHEQUE" &&
+        (!detail.chequeNo || !detail.chequeDate)
+      ) {
+        return notifyError(
+          "Cheque Details Required!",
+          "Cheque number and cheque date are required for cheque payments",
+          4000
+        );
+      }
+    }
+
+    const total = details.reduce((sum, d) => sum + parseFloat(d.amount), 0);
+    const accounts = payInstallment.organizationAccountDetails || [];
+
+    if (deposited) {
+      if (accounts.length === 0) {
+        return notifyError(
+          "Account Allocation Required!",
+          "Please allocate the payment to at least one organization account",
+          4000
+        );
+      }
+      for (const account of accounts) {
+        if (!account.organizationAcctId) {
+          return notifyError(
+            "Account Required!",
+            "Please select an account for each allocation",
+            4000
+          );
+        }
+        if (!(parseFloat(account.amount) > 0)) {
+          return notifyError(
+            "Invalid Amount!",
+            "Each account allocation amount should be greater than 0",
+            4000
+          );
+        }
+      }
+      const allocated = accounts.reduce(
+        (sum, a) => sum + parseFloat(a.amount),
+        0
+      );
+      if (Math.abs(allocated - total) > 0.009) {
+        return notifyError(
+          "Allocation Mismatch!",
+          `Account allocations (${allocated}) must equal the payment total (${total})`,
+          4000
+        );
+      }
+    }
+
+    const request = {
+      id: editingPayment.id,
+      customerPaymentDetails: details.map((detail) => {
+        const isCheque = detail.paymentType === "CHEQUE";
+        return {
+          amount: parseFloat(detail.amount),
+          paymentType: detail.paymentType,
+          customerPaymentReason: detail.customerPaymentReason || null,
+          chequeNo: isCheque ? detail.chequeNo : null,
+          chequeDate: isCheque ? detail.chequeDate : null,
+        };
+      }),
+    };
+
+    if (deposited) {
+      request.organizationAccountDetails = accounts.map((account) => ({
+        organizationAcctId: Number(account.organizationAcctId),
+        amount: parseFloat(account.amount),
+      }));
+    }
+
+    setLoading(true);
+    try {
+      const response = await httpService.post(
+        "/customerPayment/editPayment",
+        request
+      );
+      notifySuccess(response?.responseMessage || "Payment updated", 4000);
+      closeEditModal();
+      await fetchCustomerPaymentsAndScheduleAndCustomerAccount();
+    } catch (error) {
+      notifyError(error.message, error.data, 4000);
     } finally {
       setLoading(false);
     }
@@ -747,6 +943,12 @@ export default function CustomerPayment() {
       onClick: toggleModalPostAccount,
       title: "Post In Account",
       className: "text-blue",
+    },
+    {
+      icon: FaPen,
+      onClick: onEditPayment,
+      title: "Edit",
+      className: "yellow",
     },
     {
       icon: FaTrashAlt,
@@ -1062,6 +1264,28 @@ export default function CustomerPayment() {
         />
       ) : (
         <></>
+      )}
+
+      {isEditModalOpen && editingPayment != null && (
+        <PaymentModalAdd
+          selectedPayment={customerAccount}
+          editMode
+          editPayment={editingPayment}
+          showAccountSection={editingPayment.paymentAddedToAccount === true}
+          isOpen={isEditModalOpen}
+          onClose={closeEditModal}
+          formTitle="Edit Payment Form"
+          fields={payInstallment}
+          onChangeForm={onChangeForm}
+          onChangeFormDetail={onChangeFormDetail}
+          onChangeAccountDetail={onChangeAccountDetail}
+          onAddDetailRow={onAddDetailRow}
+          onAddAccountRow={onAddAccountRow}
+          onRemoveDetailRow={onRemoveDetailRow}
+          onRemoveAccountRow={onRemoveAccountRow}
+          onPrintDetail={onPrintDetail}
+          onSubmit={handleEditSubmit}
+        />
       )}
 
       {selectedPaymentPostAccount != null ? (

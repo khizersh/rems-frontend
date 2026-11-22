@@ -34,11 +34,6 @@ export default function AddProject() {
     name: "",
     address: "",
     floors: 0,
-    purchasingAmount: 0,
-    registrationAmount: 0,
-    constructionAmount: 0,
-    additionalAmount: 0,
-    totalAmount: 0,
     information: "",
     organizationId: 0,
     projectType: "",
@@ -168,27 +163,17 @@ export default function AddProject() {
 
     if (type === "EXISTING_PROJECT") {
       setSelectedPropertyPurchaseId("");
-      setProject((prev) => ({ ...prev, purchasingAmount: 0 }));
       setFormErrors((prev) => ({ ...prev, propertyPurchaseId: undefined }));
       return;
     }
 
     setSelectedPropertyPurchaseId("");
-    setProject((prev) => ({ ...prev, purchasingAmount: 0 }));
     setFormErrors((prev) => ({ ...prev, propertyPurchaseId: undefined }));
   };
 
   const handlePropertyPurchaseChange = (e) => {
     const purchaseId = e.target.value;
-    const selectedPurchase = propertyPurchases.find(
-      (purchase) => String(purchase.id) === String(purchaseId),
-    );
-    const autoAmount = selectedPurchase
-      ? Number(selectedPurchase.totalAmount ?? selectedPurchase.totalAmount ?? 0)
-      : 0;
-
     setSelectedPropertyPurchaseId(purchaseId);
-    setProject((prev) => ({ ...prev, purchasingAmount: autoAmount }));
     setFormErrors((prev) => ({ ...prev, propertyPurchaseId: undefined }));
   };
 
@@ -481,6 +466,11 @@ export default function AddProject() {
     }
 
     const requestBody = { ...project };
+    delete requestBody.purchasingAmount;
+    delete requestBody.registrationAmount;
+    delete requestBody.constructionAmount;
+    delete requestBody.additionalAmount;
+    delete requestBody.totalAmount;
     requestBody.floorList = floors;
     requestBody.floors = floors.length;
     requestBody.acquisitionType = acquisitionType;
@@ -506,18 +496,12 @@ export default function AddProject() {
 
   const history = useHistory();
 
-  // 👉 High-level summary metrics for a quick project overview
+  // High-level summary metrics for a quick project overview
   const totalFloors = floors.length;
   const totalUnits = floors.reduce(
     (sum, floor) => sum + (floor?.unitList?.length || 0),
     0,
   );
-  const totalProjectAmount =
-    Number(project.additionalAmount || 0) +
-    Number(project.purchasingAmount || 0) +
-    Number(project.registrationAmount || 0) +
-    Number(project.constructionAmount || 0);
-
   const selectedPropertyPurchase = propertyPurchases.find(
     (purchase) => String(purchase.id) === String(selectedPropertyPurchaseId),
   );
@@ -744,23 +728,11 @@ export default function AddProject() {
                           : ""
                       }`}
                       value={project.purchasingAmount}
+                      readOnly
                       disabled={
                         acquisitionType === "NEW_PROJECT" &&
                         Boolean(selectedPropertyPurchaseId)
                       }
-                    />
-                  </div>
-                  <div className="w-full lg:w-6/12 px-2 mb-3">
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
-                      Registration Amount
-                    </label>
-                    <input
-                      id="registrationAmount"
-                      type="number"
-                      name="registrationAmount"
-                      onChange={(e) => changeProjectFields(e)}
-                      className="w-full p-2 border rounded-lg text-sm"
-                      value={project.registrationAmount}
                     />
                   </div>
                   <div className="w-full lg:w-6/12 px-2 mb-3">
@@ -774,19 +746,7 @@ export default function AddProject() {
                       onChange={(e) => changeProjectFields(e)}
                       className="w-full p-2 border rounded-lg text-sm"
                       value={project.constructionAmount}
-                    />
-                  </div>
-                  <div className="w-full lg:w-6/12 px-2 mb-3">
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
-                      Additional Amount
-                    </label>
-                    <input
-                      id="additionalAmount"
-                      type="number"
-                      name="additionalAmount"
-                      onChange={(e) => changeProjectFields(e)}
-                      className="w-full p-2 border rounded-lg text-sm"
-                      value={project.additionalAmount}
+                      readOnly
                     />
                   </div>
 

@@ -60,6 +60,7 @@ import ExpenseList from "views/modules/operations/expense/ExpenseList";
 import AddExpense from "views/modules/operations/expense/AddExpense";
 import ExpenseDetailList from "views/modules/operations/expense/ExpenseDetailList";
 import ProjectUpdate from "views/modules/operations/projects/ProjectUpdate";
+import ProjectCosts from "views/modules/operations/projects/ProjectCosts";
 import ProjectAnalytics from "views/analytics/ProjectAnalytics";
 import RevenueAnalytics from "views/analytics/RevenueAnalytics";
 import ExpenseTypeList from "views/modules/operations/expense/ExpenseTypeList";
@@ -281,6 +282,10 @@ export default function Admin() {
               {
                 path: "/dashboard/update-project/:projectId",
                 component: ProjectUpdate,
+              },
+              {
+                path: "/dashboard/project-costs/:projectId",
+                component: ProjectCosts,
               },
               { path: "/dashboard/floor/:projectId", component: FloorList },
               { path: "/dashboard/unit/:floorId", component: UnitList },

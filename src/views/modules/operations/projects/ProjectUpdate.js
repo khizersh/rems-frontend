@@ -22,10 +22,6 @@ export default function ProjectUpdate() {
     name: "",
     address: "",
     floors: 0,
-    purchasingAmount: 0,
-    registrationAmount: 0,
-    additionalAmount: 0,
-    totalAmount: 0,
     information: "",
     organizationId: 0,
     projectType: "",
@@ -386,6 +382,11 @@ export default function ProjectUpdate() {
   const updateProject = async (e) => {
     e.preventDefault();
     const requestBody = { ...project };
+    delete requestBody.purchasingAmount;
+    delete requestBody.registrationAmount;
+    delete requestBody.constructionAmount;
+    delete requestBody.additionalAmount;
+    delete requestBody.totalAmount;
     requestBody.floorList = floors;
     requestBody.floors = floors.length;
     const organization = JSON.parse(localStorage.getItem("organization")) || {};
@@ -626,46 +627,10 @@ export default function ProjectUpdate() {
                       onChange={(e) => changeProjectFields(e)}
                       className="border-0 px-3 py-3 placeholder-blueGray-300 text-blueGray-500 bg-white rounded text-sm shadow focus:outline-none focus:ring w-full ease-linear transition-all duration-150"
                       value={project.purchasingAmount}
+                      readOnly
                     />
                   </div>
                 </div>
-                <div className="w-full lg:w-6/12 px-4">
-                  <div className="relative w-full mb-3">
-                    <label
-                      className="block uppercase text-blueGray-500 text-xs font-bold mb-2"
-                      htmlFor="registrationAmount"
-                    >
-                      Registration Amount
-                    </label>
-                    <input
-                      id="registrationAmount"
-                      type="number"
-                      name="registrationAmount"
-                      onChange={(e) => changeProjectFields(e)}
-                      className="border-0 px-3 py-3 placeholder-blueGray-300 text-blueGray-500 bg-white rounded text-sm shadow focus:outline-none focus:ring w-full ease-linear transition-all duration-150"
-                      value={project.registrationAmount}
-                    />
-                  </div>
-                </div>
-                <div className="w-full lg:w-6/12 px-4">
-                  <div className="relative w-full mb-3">
-                    <label
-                      className="block uppercase text-blueGray-500 text-xs font-bold mb-2"
-                      htmlFor="additionalAmount"
-                    >
-                      Additional Amount
-                    </label>
-                    <input
-                      id="additionalAmount"
-                      type="number"
-                      name="additionalAmount"
-                      onChange={(e) => changeProjectFields(e)}
-                      className="border-0 px-3 py-3 placeholder-blueGray-300 text-blueGray-500 bg-white rounded text-sm shadow focus:outline-none focus:ring w-full ease-linear transition-all duration-150"
-                      value={project.additionalAmount}
-                    />
-                  </div>
-                </div>
-
                 <div className="w-full lg:w-6/12 px-4">
                   <div className="relative w-full mb-3">
                     <label

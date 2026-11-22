@@ -34,6 +34,7 @@ export const FEATURE_ALIASES = {
   "/dashboard/projects": [
     "/dashboard/add-project",
     "/dashboard/update-project",
+    "/dashboard/project-costs",
     "/dashboard/floor",
     "/dashboard/unit",
   ],

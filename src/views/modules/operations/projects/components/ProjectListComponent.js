@@ -14,6 +14,7 @@ import {
   FaLayerGroup,
   FaEllipsisV,
   FaChevronDown,
+  FaMoneyBillAlt,
 } from "react-icons/fa";
 import Tippy from "@tippyjs/react";
 import "tippy.js/dist/tippy.css";
@@ -148,6 +149,14 @@ export default function ProjectListComponent() {
       notifyError("Invalid Project!", 4000);
     }
     history.push(`/dashboard/update-project/${projectId}`);
+  };
+
+  const handleProjectCosts = (projectId) => {
+    if (!projectId) {
+      notifyError("Invalid Project!", 4000);
+      return;
+    }
+    history.push(`/dashboard/project-costs/${projectId}`);
   };
 
   const handleDelete = (projectId) => {
@@ -312,6 +321,14 @@ export default function ProjectListComponent() {
                             >
                               <FaPen className="action-menu-item-icon text-yellow-500" />
                               <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleProjectCosts(project.projectId)}
+                              className="action-menu-item"
+                            >
+                              <FaMoneyBillAlt className="action-menu-item-icon text-indigo-500" />
+                              <span>Project Costs</span>
                             </button>
                             <button
                               type="button"

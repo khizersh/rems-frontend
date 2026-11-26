@@ -2,9 +2,10 @@ import { MainContext } from "context/MainContext";
 import React, { useContext, useEffect, useState } from "react";
 import httpService from "utility/httpService";
 import { TbFileExport } from "react-icons/tb";
-import { EXPENSE_TYPE } from "utility/Utility";
+import { EXPENSE_TYPE, INDIRECT_EXPENSE_CATEGORY_ID } from "utility/Utility";
 import { useHistory, useParams } from "react-router-dom/cjs/react-router-dom.min";
-import { IoArrowBackCircleOutline, IoArrowBackOutline } from "react-icons/io5";
+import { IoArrowBackOutline } from "react-icons/io5";
+import { FaReceipt } from "react-icons/fa";
 
 
 const UpdateExpense = () => {
@@ -20,16 +21,27 @@ const UpdateExpense = () => {
     organizationId: "",
     projectId: 0,
     expenseType: "MISCELLANEOUS",
+    accountGroupId: "",
+    paymentType: "CASH",
+    chequeNumber: "",
+    expenseCOAId: 0,
+    chequeDate: new Date().toISOString().slice(0, 16),
+    expenseTitle: "",
+    createdDate: new Date().toISOString().slice(0, 16),
+    bankName: "",
     comments: "",
   });
 
   const [loading, setLoading] = useState(false);
   const [responseMessage, setResponseMessage] = useState("");
+  const [ExpenseAccountDropdown, setExpenseAccountDropdown] = useState([]);
+  const [expenseAccountGroupId, setExpenseAccountGroupId] = useState("");
   const [dropdowns, setDropdowns] = useState({
     projects: [],
     vendors: [],
     accounts: [],
     expenseTypes: [],
+    expenseAccountGroups: [],
   });
 
   const resetForm = () => {
@@ -43,12 +55,41 @@ const UpdateExpense = () => {
       organizationId: "",
       projectId: 0,
       expenseType: "",
+      accountGroupId: "",
+      paymentType: "CASH",
+      chequeNumber: "",
+      expenseCOAId: 0,
+      chequeDate: new Date().toISOString().slice(0, 16),
+      expenseTitle: "",
+      createdDate: new Date().toISOString().slice(0, 16),
+      bankName: "",
       comments: "",
     });
+    setExpenseAccountGroupId("");
+    setExpenseAccountDropdown([]);
   };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+
+    if (name === "expenseAccountGroupId") {
+      setExpenseAccountGroupId(value);
+      setFormData((prev) => ({
+        ...prev,
+        accountGroupId: value,
+        expenseCOAId: "",
+      }));
+      return;
+    }
+
+    if (name === "paymentType") {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: value,
+      }));
+      return;
+    }
+
     setFormData((prev) => ({
       ...prev,
       [name]: value,
@@ -72,7 +113,8 @@ const UpdateExpense = () => {
       if (!org) return;
 
       setLoading(true);
-      const [projects, vendors, accounts, expenseTypes] = await Promise.all([
+      const [projects, vendors, accounts, expenseTypes, expenseAccountGroups] =
+        await Promise.all([
         httpService.get(`/project/getAllProjectByOrg/${org.organizationId}`),
         httpService.get(`/vendorAccount/getVendorByOrg/${org.organizationId}`),
         httpService.get(
@@ -81,13 +123,23 @@ const UpdateExpense = () => {
         httpService.get(
           `/expense/getAllExpenseTypeByOrgId/${org.organizationId}`
         ),
-      ]);
+        httpService.get(
+          `/accounting/${org.organizationId}/getAccountGroups?accountCategory=${INDIRECT_EXPENSE_CATEGORY_ID}`
+        ),
+        ]);
 
+      let accountList = accounts.data?.map((account) => {
+        return {
+          ...account,
+          name: account.name + " - " + account.bankName,
+        };
+      });
       setDropdowns({
         projects: projects.data || [],
         vendors: vendors.data || [],
-        accounts: accounts.data || [],
+        accounts: accountList || [],
         expenseTypes: expenseTypes.data || [],
+        expenseAccountGroups: expenseAccountGroups.data?.data || [],
       });
       setLoading(false);
     } catch (err) {
@@ -104,11 +156,46 @@ const UpdateExpense = () => {
         `/expense/geExpenseById/${expenseId}`
       );
 
-      setFormData(response?.data);
+      const expense = response?.data || {};
+      setFormData((prev) => ({
+        ...prev,
+        ...expense,
+        accountGroupId: expense.accountGroupId || "",
+        expenseCOAId: expense.expenseCOAId || "",
+      }));
+      setExpenseAccountGroupId(expense.accountGroupId || "");
 
       setLoading(false);
     } catch (err) {
       notifyError(err.message, err.data, 4000);
+      setLoading(false);
+    }
+  };
+
+  const fetchExpenseAccount = async () => {
+    setFormData((prev) => ({
+      ...prev,
+      expenseCOAId: prev.expenseCOAId || 0,
+    }));
+    setExpenseAccountDropdown([]);
+
+    if (!expenseAccountGroupId) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const org = JSON.parse(localStorage.getItem("organization")) || null;
+      if (!org) return;
+
+      const response = await httpService.get(
+        `/accounting/${org?.organizationId}/allChartOfAccounts?accountType=${INDIRECT_EXPENSE_CATEGORY_ID}&accountGroup=${expenseAccountGroupId}`
+      );
+
+      setExpenseAccountDropdown(response?.data?.data || []);
+    } catch (err) {
+      notifyError(err.message, err.data, 4000);
+    } finally {
       setLoading(false);
     }
   };
@@ -149,6 +236,10 @@ const UpdateExpense = () => {
     if (expenseId) await fetchExpense(expenseId);
   }, [expenseId]);
 
+  useEffect(() => {
+    fetchExpenseAccount();
+  }, [expenseAccountGroupId]);
+
   const selectFields = [
     {
       label: "Select Project",
@@ -184,6 +275,14 @@ const UpdateExpense = () => {
   ];
 
   const history = useHistory();
+
+  const isFutureDate = (dateStr) => {
+    if (!dateStr) return false;
+    const selectedDate = new Date(dateStr).toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
+    return selectedDate > today;
+  };
+
   return (
     <div className="relative flex flex-col min-w-0 break-words w-full mb-6  border-0">
       <div className="mb-0 py-6">
@@ -275,38 +374,139 @@ const UpdateExpense = () => {
             </>
           ) : (
             formData.expenseType == "MISCELLANEOUS" && (
-              <>
-                {" "}
-                <div className="w-full lg:w-6/12 px-4 mt-3 border-right-grey">
-                  <SelectField
-                    label={"Select Account"}
-                    name={"organizationAccountId"}
-                    value={formData["organizationAccountId"]}
-                    onChange={handleChange}
-                    options={dropdowns.accounts}
-                  />
+              <div className="w-full px-4 mt-3">
+                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                  <h3 className="text-sm font-bold text-gray-700 mb-4 flex items-center border-b border-gray-200 pb-2">
+                    <FaReceipt
+                      className="mr-2"
+                      style={{ fontSize: "14px", color: "#8b5cf6" }}
+                    />
+                    Miscellaneous Expense
+                  </h3>
+                  <div className="flex flex-wrap -mx-2">
+                    <div className="w-full lg:w-4/12 px-2 mb-3">
+                      <SelectField
+                        label="Select Account"
+                        name="organizationAccountId"
+                        value={formData.organizationAccountId}
+                        onChange={handleChange}
+                        options={dropdowns.accounts}
+                      />
+                    </div>
+                    <div className="w-full lg:w-4/12 px-2 mb-3">
+                      <InputField
+                        label="Expense Title"
+                        name="expenseTitle"
+                        value={formData.expenseTitle}
+                        onChange={handleChange}
+                        type="text"
+                        readOnly={false}
+                      />
+                    </div>
+                    <div className="w-full lg:w-4/12 px-2 mb-3">
+                      <InputField
+                        label="Amount"
+                        name="amountPaid"
+                        value={formData.amountPaid}
+                        onChange={handleChange}
+                        type="number"
+                        readOnly={false}
+                      />
+                    </div>
+                    <div className="w-full lg:w-4/12 px-2 mb-3">
+                      <SelectField
+                        label="Payment Type"
+                        name="paymentType"
+                        value={formData.paymentType}
+                        onChange={handleChange}
+                        options={[
+                          { id: "CASH", name: "Cash Payment" },
+                          { id: "ONLINE", name: "Online Payment" },
+                          { id: "PAY_ORDER", name: "Pay Order" },
+                        ]}
+                      />
+                    </div>
+                    {formData.paymentType === "CHEQUE" && (
+                      <>
+                        <div className="w-full lg:w-4/12 px-2 mb-3">
+                          <InputField
+                            label="Cheque No"
+                            name="chequeNumber"
+                            value={formData.chequeNumber}
+                            onChange={handleChange}
+                            type="text"
+                            readOnly={false}
+                          />
+                        </div>
+                        <div className="w-full lg:w-4/12 px-2 mb-3">
+                          <InputField
+                            label="Cheque Date"
+                            type="datetime-local"
+                            name="chequeDate"
+                            value={formData.chequeDate}
+                            onChange={handleChange}
+                            readOnly={false}
+                          />
+                          {isFutureDate(formData.chequeDate) && (
+                            <p className="text-xs text-amber-600 mt-1 font-semibold">
+                              ⓘ This is a post-dated cheque which does not deduct
+                              amount immediately
+                            </p>
+                          )}
+                        </div>
+                        <div className="w-full lg:w-4/12 px-2 mb-3">
+                          <InputField
+                            label="Bank Name"
+                            name="bankName"
+                            value={formData.bankName}
+                            onChange={handleChange}
+                            type="text"
+                            readOnly={false}
+                          />
+                        </div>
+                      </>
+                    )}
+                    <div className="w-full lg:w-4/12 px-2 mb-3">
+                      <InputField
+                        label="Created Date"
+                        type="datetime-local"
+                        name="createdDate"
+                        value={formData.createdDate}
+                        onChange={handleChange}
+                        readOnly={false}
+                      />
+                    </div>
+                    <div className="w-full lg:w-4/12 px-2 mb-3">
+                      <SelectField
+                        label="Expense Account Group"
+                        name="expenseAccountGroupId"
+                        value={expenseAccountGroupId}
+                        onChange={handleChange}
+                        options={dropdowns.expenseAccountGroups}
+                      />
+                    </div>
+                    <div className="w-full lg:w-4/12 px-2 mb-3">
+                      <SelectField
+                        label="Expense Account"
+                        name="expenseCOAId"
+                        value={formData.expenseCOAId}
+                        onChange={handleChange}
+                        options={ExpenseAccountDropdown}
+                      />
+                    </div>
+                    <div className="w-full px-2 mb-3">
+                      <InputField
+                        label="Narrations"
+                        name="comments"
+                        value={formData.comments}
+                        onChange={handleChange}
+                        type="text"
+                        readOnly={false}
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div className="w-full lg:w-6/12 px-4 mt-3 border-right-grey">
-                  <InputField
-                    label={"Amount"}
-                    name={"amountPaid"}
-                    value={formData["amountPaid"]}
-                    onChange={handleChange}
-                    type={"number"}
-                    readOnly={false}
-                  />
-                </div>
-                <div className="w-full lg:w-12/12 px-4 mt-3 border-right-grey">
-                  <InputField
-                    label={"Comments"}
-                    name={"comments"}
-                    value={formData["comments"]}
-                    onChange={handleChange}
-                    type={"text"}
-                    readOnly={false}
-                  />
-                </div>
-              </>
+              </div>
             )
           )}
 

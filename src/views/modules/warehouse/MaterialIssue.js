@@ -19,6 +19,10 @@ import {
   issueMaterial,
   formatQuantity,
   formatCurrency,
+  getPhysicalQty,
+  getUninvoicedQty,
+  getIssuableQty,
+  getInvoiceRate,
 } from "service/WarehouseService";
 
 export default function MaterialIssue() {
@@ -136,9 +140,9 @@ export default function MaterialIssue() {
 
     // Check for insufficient stock
     if (selectedStock) {
-      const available = selectedStock.quantity - selectedStock.reservedQuantity;
+      const available = getIssuableQty(selectedStock);
       if (parseFloat(issue.quantity) > available) {
-        newErrors.quantity = `Insufficient stock. Available: ${formatQuantity(available)}`;
+        newErrors.quantity = `Only invoiced stock can be issued. Issuable: ${formatQuantity(available)}`;
       }
     }
 
@@ -215,7 +219,7 @@ export default function MaterialIssue() {
   };
 
   const newBalance = selectedStock
-    ? selectedStock.quantity - parseFloat(issue.quantity || 0)
+    ? getIssuableQty(selectedStock) - parseFloat(issue.quantity || 0)
     : null;
 
   return (
@@ -310,10 +314,10 @@ export default function MaterialIssue() {
                       <option value="">Select Item</option>
                       {warehouseStock.map((stock) => {
                         const item = items[stock.itemId];
-                        const available = stock.quantity - stock.reservedQuantity;
+                        const available = getIssuableQty(stock);
                         return (
                           <option key={stock.itemId} value={stock.itemId}>
-                            {item?.name || `Item #${stock.itemId}`} (Avail: {formatQuantity(available)})
+                            {item?.name || `Item #${stock.itemId}`} (Issuable: {formatQuantity(available)})
                           </option>
                         );
                       })}
@@ -338,6 +342,7 @@ export default function MaterialIssue() {
                       onChange={handleChange}
                       step="0.0001"
                       min="0.0001"
+                      max={selectedStock ? getIssuableQty(selectedStock) : undefined}
                       placeholder="0.0000"
                       disabled={!issue.itemId}
                       className={`w-full p-2 border rounded-lg text-sm font-mono ${
@@ -358,12 +363,17 @@ export default function MaterialIssue() {
                 {selectedStock && (
                   <div className="mt-4 grid grid-cols-2 gap-4">
                     <div className="p-3 bg-blue-50 rounded-lg border border-blue-100">
-                      <p className="text-xs text-blue-600 font-medium uppercase">Available Stock</p>
+                      <p className="text-xs text-blue-600 font-medium uppercase">Issuable Stock</p>
                       <p className="text-lg font-bold text-blue-800">
-                        {formatQuantity(selectedStock.quantity - selectedStock.reservedQuantity)}
+                        {formatQuantity(getIssuableQty(selectedStock))}
                       </p>
                       <p className="text-xs text-blue-500">
-                        Rate: {formatCurrency(selectedStock.avgRate)}
+                        Physical: {formatQuantity(getPhysicalQty(selectedStock))} | Uninvoiced:{" "}
+                        {formatQuantity(getUninvoicedQty(selectedStock))}
+                      </p>
+                      <p className="text-xs text-blue-500">
+                        Reserved: {formatQuantity(selectedStock.reservedQuantity)} | Rate:{" "}
+                        {formatCurrency(getInvoiceRate(selectedStock))}
                       </p>
                     </div>
                     <div className="p-3 bg-orange-50 rounded-lg border border-orange-100">
@@ -523,7 +533,7 @@ export default function MaterialIssue() {
                   </li>
                   <li className="flex items-start">
                     <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center mr-3 mt-0.5">3</span>
-                    <span>Cannot issue more than available quantity.</span>
+                    <span>Only invoiced (issuable) stock can be issued.</span>
                   </li>
                   <li className="flex items-start">
                     <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center mr-3 mt-0.5">4</span>

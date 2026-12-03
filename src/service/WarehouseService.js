@@ -182,7 +182,10 @@ export const transferStock = async (data) => {
  * @param {number} quantity 
  */
 export const reserveStock = async (warehouseId, itemId, quantity) => {
-  return httpService.post(`/stock/reserve?warehouseId=${warehouseId}&itemId=${itemId}&quantity=${quantity}`, {});
+  return httpService.post(
+    `/stock/reserve?warehouseId=${warehouseId}&itemId=${itemId}&quantity=${quantity}`,
+    undefined
+  );
 };
 
 /**
@@ -192,7 +195,10 @@ export const reserveStock = async (warehouseId, itemId, quantity) => {
  * @param {number} quantity 
  */
 export const releaseReservedStock = async (warehouseId, itemId, quantity) => {
-  return httpService.post(`/stock/release-reservation?warehouseId=${warehouseId}&itemId=${itemId}&quantity=${quantity}`, {});
+  return httpService.post(
+    `/stock/release-reservation?warehouseId=${warehouseId}&itemId=${itemId}&quantity=${quantity}`,
+    undefined
+  );
 };
 
 // =========================
@@ -325,7 +331,15 @@ export const WAREHOUSE_TYPES = ["CENTRAL", "PROJECT", "TEMP"];
 /**
  * Stock reference types enum
  */
-export const STOCK_REF_TYPES = ["GRN", "DIRECT_EXPENSE_PURCHASE", "MATERIAL_ISSUE", "TRANSFER", "ADJUSTMENT"];
+export const STOCK_REF_TYPES = [
+  "GRN",
+  "DIRECT_EXPENSE_PURCHASE",
+  "MATERIAL_ISSUE",
+  "TRANSFER",
+  "ADJUSTMENT",
+  "RESERVATION",
+  "RESERVATION_RELEASE",
+];
 
 /**
  * Format quantity with 4 decimal places
@@ -340,6 +354,43 @@ export const formatQuantity = (val) => Number(val || 0).toFixed(4);
 export const formatCurrency = (val) => {
   return `Rs. ${Number(val || 0).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
+
+const num = (v) => Number(v || 0);
+
+/**
+ * Physical stock (includes uninvoiced GRN stock). `quantity` is the compatibility field.
+ */
+export const getPhysicalQty = (stock) => num(stock?.physicalQuantity ?? stock?.quantity);
+
+/**
+ * Invoiced stock confirmed by vendor invoices
+ */
+export const getInvoicedQty = (stock) => num(stock?.invoicedQuantity);
+
+/**
+ * Physical stock not yet invoiced
+ */
+export const getUninvoicedQty = (stock) =>
+  stock?.uninvoicedQuantity != null
+    ? num(stock.uninvoicedQuantity)
+    : Math.max(getPhysicalQty(stock) - getInvoicedQty(stock), 0);
+
+/**
+ * Maximum quantity that can be issued/transferred/adjusted out.
+ * Summary responses return issuableQuantity (alias availableQuantity);
+ * raw Stock responses only have invoicedQuantity and reservedQuantity.
+ */
+export const getIssuableQty = (stock) => {
+  if (stock?.issuableQuantity != null) return num(stock.issuableQuantity);
+  if (stock?.availableQuantity != null) return num(stock.availableQuantity);
+  return Math.max(getInvoicedQty(stock) - num(stock?.reservedQuantity), 0);
+};
+
+/**
+ * Invoice-confirmed average rate
+ */
+export const getInvoiceRate = (stock) =>
+  num(stock?.invoiceConfirmedAverageRate ?? stock?.averageRate ?? stock?.avgRate);
 
 /**
  * Get warehouse type badge color
@@ -374,6 +425,10 @@ export const getRefTypeBadgeColor = (refType) => {
       return { bg: "#14b8a6", text: "#ffffff" }; // Teal
     case "ADJUSTMENT":
       return { bg: "#eab308", text: "#1f2937" }; // Yellow
+    case "RESERVATION":
+      return { bg: "#f97316", text: "#ffffff" }; // Orange
+    case "RESERVATION_RELEASE":
+      return { bg: "#06b6d4", text: "#ffffff" }; // Cyan
     default:
       return { bg: "#9ca3af", text: "#ffffff" };
   }

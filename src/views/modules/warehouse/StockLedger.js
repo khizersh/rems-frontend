@@ -275,6 +275,28 @@ export default function StockLedger() {
         ),
     },
     {
+      header: "Reservation Change",
+      field: "reservationChange",
+      render: (value, entry) => {
+        const change = Number(entry.reservationChange || 0);
+        if (change > 0) {
+          return (
+            <span className="font-mono font-bold text-orange-600">
+              Reserved +{formatQuantity(change)}
+            </span>
+          );
+        }
+        if (change < 0) {
+          return (
+            <span className="font-mono font-bold text-cyan-600">
+              Released {formatQuantity(change)}
+            </span>
+          );
+        }
+        return <span className="text-gray-300">-</span>;
+      },
+    },
+    {
       header: "Balance",
       field: "balanceAfter",
       render: (value, entry) => (

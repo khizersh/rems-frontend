@@ -17,6 +17,10 @@ import {
   transferStock,
   formatQuantity,
   formatCurrency,
+  getPhysicalQty,
+  getUninvoicedQty,
+  getIssuableQty,
+  getInvoiceRate,
 } from "service/WarehouseService";
 
 export default function StockTransfer() {
@@ -122,9 +126,9 @@ export default function StockTransfer() {
       newErrors.quantity = "Quantity must be greater than 0";
     }
 
-    if (selectedStock && parseFloat(transfer.quantity) > selectedStock.quantity - selectedStock.reservedQuantity) {
-      newErrors.quantity = `Insufficient stock. Available: ${formatQuantity(
-        selectedStock.quantity - selectedStock.reservedQuantity
+    if (selectedStock && parseFloat(transfer.quantity) > getIssuableQty(selectedStock)) {
+      newErrors.quantity = `Only invoiced stock can be transferred. Issuable: ${formatQuantity(
+        getIssuableQty(selectedStock)
       )}`;
     }
 
@@ -357,10 +361,10 @@ export default function StockTransfer() {
                       <option value="">Select Item</option>
                       {sourceStock.map((stock) => {
                         const item = items[stock.itemId];
-                        const available = stock.quantity - stock.reservedQuantity;
+                        const available = getIssuableQty(stock);
                         return (
                           <option key={stock.itemId} value={stock.itemId}>
-                            {item?.name || `Item #${stock.itemId}`} (Avail: {formatQuantity(available)})
+                            {item?.name || `Item #${stock.itemId}`} (Issuable: {formatQuantity(available)})
                           </option>
                         );
                       })}
@@ -385,6 +389,7 @@ export default function StockTransfer() {
                       onChange={handleChange}
                       step="0.0001"
                       min="0.0001"
+                      max={selectedStock ? getIssuableQty(selectedStock) : undefined}
                       placeholder="0.0000"
                       disabled={!transfer.itemId}
                       className={`w-full p-2 border rounded-lg text-sm font-mono ${
@@ -408,12 +413,13 @@ export default function StockTransfer() {
                       <FaInfoCircle className="text-blue-500 mr-2 mt-0.5" />
                       <div className="text-sm">
                         <p className="font-medium text-blue-800">
-                          Available: {formatQuantity(selectedStock.quantity - selectedStock.reservedQuantity)}
+                          Issuable: {formatQuantity(getIssuableQty(selectedStock))}
                         </p>
                         <p className="text-blue-600 text-xs">
-                          Total: {formatQuantity(selectedStock.quantity)} | Reserved:{" "}
+                          Physical: {formatQuantity(getPhysicalQty(selectedStock))} | Uninvoiced:{" "}
+                          {formatQuantity(getUninvoicedQty(selectedStock))} | Reserved:{" "}
                           {formatQuantity(selectedStock.reservedQuantity)} | Rate:{" "}
-                          {formatCurrency(selectedStock.avgRate)}
+                          {formatCurrency(getInvoiceRate(selectedStock))}
                         </p>
                       </div>
                     </div>

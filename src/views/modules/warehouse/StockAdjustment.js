@@ -19,6 +19,10 @@ import {
   adjustStock,
   formatQuantity,
   formatCurrency,
+  getPhysicalQty,
+  getUninvoicedQty,
+  getIssuableQty,
+  getInvoiceRate,
 } from "service/WarehouseService";
 
 export default function StockAdjustment() {
@@ -40,6 +44,7 @@ export default function StockAdjustment() {
     itemId: initialItemId,
     quantity: "",
     increase: true,
+    rate: "",
     remarks: "",
   });
 
@@ -118,12 +123,17 @@ export default function StockAdjustment() {
       newErrors.quantity = "Quantity must be greater than 0";
     }
 
-    // Check for insufficient stock on decrease
+    // Adjustment-out consumes only invoiced (issuable) stock
     if (!adjustment.increase && selectedStock) {
-      const available = selectedStock.quantity - selectedStock.reservedQuantity;
+      const available = getIssuableQty(selectedStock);
       if (parseFloat(adjustment.quantity) > available) {
-        newErrors.quantity = `Insufficient stock. Available: ${formatQuantity(available)}`;
+        newErrors.quantity = `Only invoiced stock can be adjusted out. Issuable: ${formatQuantity(available)}`;
       }
+    }
+
+    // Adjustment-in requires a positive cost rate
+    if (adjustment.increase && (!adjustment.rate || parseFloat(adjustment.rate) <= 0)) {
+      newErrors.rate = "Rate must be greater than 0";
     }
 
     setErrors(newErrors);
@@ -160,6 +170,7 @@ export default function StockAdjustment() {
         itemId: parseInt(adjustment.itemId),
         quantity: parseFloat(adjustment.quantity),
         increase: adjustment.increase,
+        ...(adjustment.increase ? { rate: parseFloat(adjustment.rate) } : {}),
         remarks: adjustment.remarks,
       };
 
@@ -189,6 +200,7 @@ export default function StockAdjustment() {
       setAdjustment((prev) => ({
         ...prev,
         quantity: "",
+        rate: "",
         remarks: "",
       }));
       fetchWarehouseStock();
@@ -201,8 +213,8 @@ export default function StockAdjustment() {
 
   const newBalance = selectedStock
     ? adjustment.increase
-      ? selectedStock.quantity + parseFloat(adjustment.quantity || 0)
-      : selectedStock.quantity - parseFloat(adjustment.quantity || 0)
+      ? getPhysicalQty(selectedStock) + parseFloat(adjustment.quantity || 0)
+      : getPhysicalQty(selectedStock) - parseFloat(adjustment.quantity || 0)
     : null;
 
   return (
@@ -343,10 +355,10 @@ export default function StockAdjustment() {
                         : // For decrease, show only items with stock
                           warehouseStock.map((stock) => {
                             const item = items[stock.itemId];
-                            const available = stock.quantity - stock.reservedQuantity;
+                            const available = getIssuableQty(stock);
                             return (
                               <option key={stock.itemId} value={stock.itemId}>
-                                {item?.name || `Item #${stock.itemId}`} (Avail: {formatQuantity(available)})
+                                {item?.name || `Item #${stock.itemId}`} (Issuable: {formatQuantity(available)})
                               </option>
                             );
                           })}
@@ -368,6 +380,7 @@ export default function StockAdjustment() {
                       onChange={handleChange}
                       step="0.0001"
                       min="0.0001"
+                      max={!adjustment.increase && selectedStock ? getIssuableQty(selectedStock) : undefined}
                       placeholder="0.0000"
                       className={`w-full p-2 border rounded-lg text-sm font-mono ${
                         errors.quantity ? "border-red-500" : "focus:ring-indigo-500"
@@ -377,19 +390,48 @@ export default function StockAdjustment() {
                       <p className="text-red-500 text-xs mt-1">{errors.quantity}</p>
                     )}
                   </div>
+
+                  {/* Rate (adjustment-in only) */}
+                  {adjustment.increase && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        Cost Rate <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        name="rate"
+                        value={adjustment.rate}
+                        onChange={handleChange}
+                        step="0.01"
+                        min="0.01"
+                        placeholder="0.00"
+                        className={`w-full p-2 border rounded-lg text-sm font-mono ${
+                          errors.rate ? "border-red-500" : "focus:ring-indigo-500"
+                        } focus:outline-none focus:ring-2`}
+                      />
+                      {errors.rate && <p className="text-red-500 text-xs mt-1">{errors.rate}</p>}
+                      <p className="text-gray-400 text-xs mt-1">
+                        Adjustment-in does not increase invoiced or issuable quantity.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Stock Info & Preview */}
                 {selectedStock && (
                   <div className="mt-4 grid grid-cols-2 gap-4">
                     <div className="p-3 bg-blue-50 rounded-lg border border-blue-100">
-                      <p className="text-xs text-blue-600 font-medium uppercase">Current Stock</p>
+                      <p className="text-xs text-blue-600 font-medium uppercase">Physical Stock</p>
                       <p className="text-lg font-bold text-blue-800">
-                        {formatQuantity(selectedStock.quantity)}
+                        {formatQuantity(getPhysicalQty(selectedStock))}
+                      </p>
+                      <p className="text-xs text-blue-500">
+                        Issuable: {formatQuantity(getIssuableQty(selectedStock))} | Uninvoiced:{" "}
+                        {formatQuantity(getUninvoicedQty(selectedStock))}
                       </p>
                       <p className="text-xs text-blue-500">
                         Reserved: {formatQuantity(selectedStock.reservedQuantity)} | Rate:{" "}
-                        {formatCurrency(selectedStock.avgRate)}
+                        {formatCurrency(getInvoiceRate(selectedStock))}
                       </p>
                     </div>
                     <div
@@ -404,7 +446,7 @@ export default function StockAdjustment() {
                           adjustment.increase ? "text-green-600" : "text-red-600"
                         }`}
                       >
-                        New Balance
+                        New Physical Balance
                       </p>
                       <p
                         className={`text-lg font-bold ${

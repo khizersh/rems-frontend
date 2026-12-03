@@ -11,6 +11,8 @@ import {
   FaSlidersH,
   FaClipboardList,
   FaArrowRight,
+  FaLock,
+  FaUnlock,
 } from "react-icons/fa";
 import { IoArrowBackOutline, IoRefresh } from "react-icons/io5";
 import { MdInventory, MdOutlineInventory2 } from "react-icons/md";
@@ -23,10 +25,17 @@ import {
   getLowStockItems,
   formatQuantity,
   formatCurrency,
+  getPhysicalQty,
+  getInvoicedQty,
+  getUninvoicedQty,
+  getIssuableQty,
+  getInvoiceRate,
+  reserveStock,
+  releaseReservedStock,
 } from "service/WarehouseService";
 
 export default function StockOverview() {
-  const { loading, setLoading, notifyError } = useContext(MainContext);
+  const { loading, setLoading, notifyError, notifySuccess } = useContext(MainContext);
   const history = useHistory();
   const location = useLocation();
 
@@ -44,11 +53,16 @@ export default function StockOverview() {
   const [pageSize, setPageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
+  const [reservationAction, setReservationAction] = useState(null);
+  const [reservationQuantity, setReservationQuantity] = useState("");
+  const [reservationError, setReservationError] = useState("");
+  const [reservationLoading, setReservationLoading] = useState(false);
 
   // KPI Stats
   const [stats, setStats] = useState({
     totalItems: 0,
     totalQuantity: 0,
+    totalIssuable: 0,
     totalValue: 0,
     lowStockCount: 0,
   });
@@ -130,11 +144,15 @@ export default function StockOverview() {
 
       // Calculate stats
       const totalItems = summaryData.length;
-      const totalQuantity = summaryData.reduce((acc, item) => acc + (item.quantity || 0), 0);
-      const totalValue = summaryData.reduce((acc, item) => acc + (item.totalValue || 0), 0);
-      const lowStockCount = summaryData.filter((item) => item.quantity <= 10).length;
+      const totalQuantity = summaryData.reduce((acc, item) => acc + getPhysicalQty(item), 0);
+      const totalIssuable = summaryData.reduce((acc, item) => acc + getIssuableQty(item), 0);
+      const totalValue = summaryData.reduce(
+        (acc, item) => acc + (item.invoiceConfirmedStockValue ?? item.totalValue ?? 0),
+        0
+      );
+      const lowStockCount = summaryData.filter((item) => getIssuableQty(item) <= 10).length;
 
-      setStats({ totalItems, totalQuantity, totalValue, lowStockCount });
+      setStats({ totalItems, totalQuantity, totalIssuable, totalValue, lowStockCount });
     } catch (err) {
       console.error("Failed to load summary");
     }
@@ -159,13 +177,72 @@ export default function StockOverview() {
     (w) => w.id.toString() === selectedWarehouse
   )?.name;
 
+  const summaryByItem = {};
+  summary.forEach((s) => {
+    summaryByItem[s.itemId] = s;
+  });
+  // Prefer the summary row (has issuable/invoiced fields); fall back to the raw stock row
+  const rowOf = (stock) => ({ ...stock, ...(summaryByItem[stock.itemId] || {}) });
+  const openReservationAction = (action, rawStock) => {
+    setReservationAction({ action, stock: rowOf(rawStock) });
+    setReservationQuantity("");
+    setReservationError("");
+  };
+
+  const handleReservationSubmit = async (e) => {
+    e.preventDefault();
+    const quantity = Number(reservationQuantity);
+    const { action, stock } = reservationAction;
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      setReservationError("Quantity must be greater than 0.");
+      return;
+    }
+
+    const limit =
+      action === "reserve" ? getIssuableQty(stock) : Number(stock.reservedQuantity || 0);
+    if (quantity > limit) {
+      setReservationError(
+        action === "reserve"
+          ? `Cannot reserve more than the issuable quantity (${formatQuantity(limit)}).`
+          : `Cannot release more than the reserved quantity (${formatQuantity(limit)}).`
+      );
+      return;
+    }
+
+    setReservationLoading(true);
+    try {
+      const request =
+        action === "reserve" ? reserveStock : releaseReservedStock;
+      const response = await request(
+        Number(selectedWarehouse),
+        Number(stock.itemId),
+        quantity
+      );
+      notifySuccess(
+        response.responseMessage ||
+          (action === "reserve"
+            ? "Stock reserved successfully."
+            : "Reservation released successfully."),
+        4000
+      );
+      setReservationAction(null);
+      setReservationQuantity("");
+      await Promise.all([fetchStockData(), fetchSummary()]);
+    } catch (err) {
+      notifyError(err.data || err.message || "Failed to update stock reservation.", 4000);
+    } finally {
+      setReservationLoading(false);
+    }
+  };
+
   const tableColumns = [
     {
       header: "Item",
       field: "itemId",
-      render: (value, stock) => {
+      render: (value, rawStock) => {
+        const stock = rowOf(rawStock);
         const item = items[stock.itemId];
-        const isLowStock = stock.quantity <= 10;
+        const isLowStock = getIssuableQty(stock) <= 10;
         return (
           <div className="flex items-center">
             <div className={`p-2 rounded-lg mr-3 ${isLowStock ? "bg-red-50" : "bg-indigo-50"}`}>
@@ -180,57 +257,91 @@ export default function StockOverview() {
       },
     },
     {
-      header: "Quantity",
+      header: "Physical Qty",
       field: "quantity",
-      render: (value, stock) => (
-        <span className="font-mono">{formatQuantity(stock.quantity)}</span>
+      render: (value, rawStock) => (
+        <span className="font-mono">{formatQuantity(getPhysicalQty(rowOf(rawStock)))}</span>
+      ),
+    },
+    {
+      header: "Invoiced",
+      field: "invoicedQuantity",
+      render: (value, rawStock) => (
+        <span className="font-mono text-blue-600">{formatQuantity(getInvoicedQty(rowOf(rawStock)))}</span>
+      ),
+    },
+    {
+      header: "Uninvoiced",
+      field: "uninvoicedQuantity",
+      render: (value, rawStock) => (
+        <span className="font-mono text-gray-500">{formatQuantity(getUninvoicedQty(rowOf(rawStock)))}</span>
       ),
     },
     {
       header: "Reserved",
       field: "reservedQuantity",
-      render: (value, stock) => (
-        <span className="font-mono text-orange-600">{formatQuantity(stock.reservedQuantity)}</span>
+      render: (value, rawStock) => (
+        <span className="font-mono text-orange-600">{formatQuantity(rowOf(rawStock).reservedQuantity)}</span>
       ),
     },
     {
-      header: "Available",
-      field: "quantity",
-      render: (value, stock) => (
+      header: "Issuable",
+      field: "issuableQuantity",
+      render: (value, rawStock) => (
         <span className="font-mono font-bold text-green-600">
-          {formatQuantity(stock.quantity - stock.reservedQuantity)}
+          {formatQuantity(getIssuableQty(rowOf(rawStock)))}
         </span>
       ),
     },
     {
-      header: "Avg Rate",
-      field: "avgRate",
-      render: (value, stock) => (
-        <span className="font-mono">{formatCurrency(stock.avgRate)}</span>
+      header: "Invoiced Avg Rate",
+      field: "invoiceConfirmedAverageRate",
+      render: (value, rawStock) => (
+        <span className="font-mono">{formatCurrency(getInvoiceRate(rowOf(rawStock)))}</span>
       ),
     },
     {
-      header: "Total Value",
-      field: "avgRate",
-      render: (value, stock) => (
-        <span className="font-mono font-bold">
-          {formatCurrency(stock.quantity * stock.avgRate)}
-        </span>
-      ),
+      header: "Invoiced Stock Value",
+      field: "invoiceConfirmedStockValue",
+      render: (value, rawStock) => {
+        const stock = rowOf(rawStock);
+        return (
+          <span className="font-mono font-bold">
+            {formatCurrency(
+              stock.invoiceConfirmedStockValue ??
+                stock.totalValue ??
+                getIssuableQty(stock) * getInvoiceRate(stock)
+            )}
+          </span>
+        );
+      },
     },
     {
       header: "Status",
       field: "quantity",
-      render: (value, stock) =>
-        stock.quantity <= 10 ? (
-          <span className="px-2 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800">
-            Low Stock
-          </span>
-        ) : (
+      render: (value, rawStock) => {
+        const stock = rowOf(rawStock);
+        const physical = getPhysicalQty(stock);
+        if (stock.physicalStockStatus === "OUT_OF_STOCK" || physical <= 0) {
+          return (
+            <span className="px-2 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800">
+              Out of Stock
+            </span>
+          );
+        }
+        if (getIssuableQty(stock) <= 10) {
+          return (
+            <span className="px-2 py-1 rounded-full text-xs font-bold bg-yellow-100 text-yellow-800">
+              Low Issuable
+            </span>
+          );
+        }
+        return (
           <span className="px-2 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800">
             OK
           </span>
-        ),
+        );
+      },
     },
   ];
 
@@ -261,6 +372,20 @@ export default function StockOverview() {
         history.push(
           `/dashboard/warehouse/stock-transfer?fromWarehouseId=${selectedWarehouse}&itemId=${stock.itemId}`
         ),
+    },
+    {
+      icon: FaLock,
+      title: "Reserve",
+      className: "text-orange-600",
+      condition: (rawStock) => getIssuableQty(rowOf(rawStock)) > 0,
+      onClick: (stock) => openReservationAction("reserve", stock),
+    },
+    {
+      icon: FaUnlock,
+      title: "Release Reservation",
+      className: "text-cyan-600",
+      condition: (rawStock) => Number(rowOf(rawStock).reservedQuantity || 0) > 0,
+      onClick: (stock) => openReservationAction("release", stock),
     },
   ];
 
@@ -333,9 +458,12 @@ export default function StockOverview() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-gray-500 font-medium uppercase">Total Quantity</p>
+                <p className="text-xs text-gray-500 font-medium uppercase">Physical Quantity</p>
                 <p className="text-2xl font-bold text-gray-800">
                   {Number(stats.totalQuantity).toLocaleString()}
+                </p>
+                <p className="text-xs text-green-600 font-medium">
+                  Issuable: {Number(stats.totalIssuable).toLocaleString()}
                 </p>
               </div>
               <div className="p-3 rounded-full" style={{ backgroundColor: "#ecfdf5" }}>
@@ -350,7 +478,7 @@ export default function StockOverview() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-gray-500 font-medium uppercase">Total Value</p>
+                <p className="text-xs text-gray-500 font-medium uppercase">Invoiced Stock Value</p>
                 <p className="text-xl font-bold text-gray-800">{formatCurrency(stats.totalValue)}</p>
               </div>
               <div className="p-3 rounded-full" style={{ backgroundColor: "#fffbeb" }}>
@@ -365,7 +493,7 @@ export default function StockOverview() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-gray-500 font-medium uppercase">Low Stock Items</p>
+                <p className="text-xs text-gray-500 font-medium uppercase">Low Issuable Items</p>
                 <p className="text-2xl font-bold text-gray-800">{stats.lowStockCount}</p>
               </div>
               <div className="p-3 rounded-full" style={{ backgroundColor: "#fef2f2" }}>
@@ -490,6 +618,76 @@ export default function StockOverview() {
             actions={tableActions}
           />
         </>
+      )}
+
+      {reservationAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+          <form
+            onSubmit={handleReservationSubmit}
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h3 className="mb-2 text-lg font-bold text-gray-800">
+              {reservationAction.action === "reserve" ? "Reserve Stock" : "Release Reservation"}
+            </h3>
+            <p className="mb-4 text-sm text-gray-600">
+              {items[reservationAction.stock.itemId]?.name ||
+                `Item #${reservationAction.stock.itemId}`}
+              {" - "}
+              {reservationAction.action === "reserve" ? "Issuable" : "Reserved"} quantity:{" "}
+              {formatQuantity(
+                reservationAction.action === "reserve"
+                  ? getIssuableQty(reservationAction.stock)
+                  : Number(reservationAction.stock.reservedQuantity || 0)
+              )}
+            </p>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Quantity
+            </label>
+            <input
+              autoFocus
+              type="number"
+              step="0.0001"
+              min="0.0001"
+              max={
+                reservationAction.action === "reserve"
+                  ? getIssuableQty(reservationAction.stock)
+                  : Number(reservationAction.stock.reservedQuantity || 0)
+              }
+              value={reservationQuantity}
+              onChange={(e) => {
+                setReservationQuantity(e.target.value);
+                setReservationError("");
+              }}
+              className="mb-2 w-full rounded-lg border p-2 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              disabled={reservationLoading}
+              required
+            />
+            {reservationError && (
+              <p className="mb-3 text-sm text-red-600">{reservationError}</p>
+            )}
+            <div className="mt-4 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setReservationAction(null)}
+                className="rounded-lg border px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                disabled={reservationLoading}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                disabled={reservationLoading}
+              >
+                {reservationLoading
+                  ? "Saving..."
+                  : reservationAction.action === "reserve"
+                  ? "Reserve"
+                  : "Release"}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Low Stock Alert Section */}

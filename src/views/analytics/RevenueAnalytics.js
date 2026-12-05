@@ -1,506 +1,514 @@
-import React, { useEffect, useState, useContext } from "react";
+import React, { useCallback, useEffect, useRef, useState, useContext } from "react";
 import httpService from "../../utility/httpService.js";
 import { MainContext } from "context/MainContext.js";
 import DynamicTableComponentDateRange from "../../components/table/DynamicTableComponentDateRange.js";
-import {
-  useHistory,
-  useParams,
-} from "react-router-dom/cjs/react-router-dom.min.js";
-import { FaEye, FaPen, FaTrashAlt } from "react-icons/fa";
-import Card from "./Card.js";
-import CardBarChart from "components/Cards/CardBarChart.js";
-import BarChartDynamic from "components/CustomerComponents/BarChartDynamic.js";
-import { TENURE_LIST } from "utility/Utility.js";
-import { getFormattedDateNDaysAgo } from "utility/Utility.js";
+import DynamicDetailsModal from "components/CustomerComponents/DynamicModal.js";
 import LineChartDynamic from "components/CustomerComponents/LineChartDynamic.js";
+import DateRangePicker from "components/CustomerComponents/DateRangePicker.js";
+import { FaArrowDown, FaArrowUp, FaExchangeAlt, FaEye, FaInfoCircle } from "react-icons/fa";
+import "./RevenueAnalytics.css";
+
+const INITIAL_PAGE_SIZE = 10;
+const DIRECTIONS = ["ALL", "RECEIVED", "PAID", "TRANSFER", "UNKNOWN"];
+
+const initialDateRange = () => {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(start.getDate() - 7);
+  return [start, end];
+};
+
+const formatDateForApi = (date) =>
+  `${date.getDate()}-${date.getMonth() + 1}-${date.getFullYear()}`;
+
+const formatCurrency = (value) =>
+  `Rs. ${Number(value || 0).toLocaleString("en-PK", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+const nullableValue = (value) =>
+  value === null || value === undefined || value === "" ? "—" : value;
+
+const directionLabel = (direction) => {
+  switch (direction) {
+    case "RECEIVED":
+      return "Received";
+    case "PAID":
+      return "Paid";
+    case "TRANSFER_IN":
+      return "Transfer in";
+    case "TRANSFER_OUT":
+      return "Transfer out";
+    case "UNKNOWN":
+      return "Unknown direction";
+    default:
+      return "Unknown direction";
+  }
+};
+
+const directionStyle = (direction) => {
+  if (direction === "RECEIVED") return "text-emerald-700 bg-emerald-50";
+  if (direction === "PAID") return "text-rose-700 bg-rose-50";
+  if (direction === "TRANSFER_IN" || direction === "TRANSFER_OUT") {
+    return "text-indigo-700 bg-indigo-50";
+  }
+  return "text-amber-700 bg-amber-50";
+};
+
+const MetricCard = ({ label, value, note, icon: Icon, accent = "indigo" }) => {
+  const accents = {
+    emerald: { border: "#10b981", background: "#ecfdf5", color: "#047857" },
+    rose: { border: "#f43f5e", background: "#fff1f2", color: "#be123c" },
+    indigo: { border: "#6366f1", background: "#eef2ff", color: "#4338ca" },
+    amber: { border: "#f59e0b", background: "#fffbeb", color: "#b45309" },
+    slate: { border: "#94a3b8", background: "#f8fafc", color: "#475569" },
+    cyan: { border: "#06b6d4", background: "#ecfeff", color: "#0e7490" },
+  };
+  const accentStyle = accents[accent] || accents.indigo;
+
+  return (
+    <div className="cash-flow-metric-card" style={{ borderLeftColor: accentStyle.border }}>
+      <div className="cash-flow-metric-content">
+        <div className="cash-flow-metric-copy">
+          <p className="cash-flow-metric-label">{label}</p>
+          <p className="cash-flow-metric-value">{value}</p>
+          {note && <p className="cash-flow-metric-note">{note}</p>}
+        </div>
+        {Icon && (
+          <span
+            className="cash-flow-metric-icon"
+            style={{ backgroundColor: accentStyle.background, color: accentStyle.color }}
+          >
+            <Icon />
+          </span>
+        )}
+      </div>
+    </div>
+  );
+};
 
 export default function RevenueAnalytics() {
-  const { loading, setLoading, notifyError } = useContext(MainContext);
-  const history = useHistory();
-
-  const [salesChart, setSalesChart] = useState(null);
-  const [accountBalance, setAccountBalance] = useState(null);
-  const [payables, setPayables] = useState(null);
-  const [selectTransactionType, setSelectTransactionType] = useState("CREDIT");
+  const { notifyError } = useContext(MainContext);
+  const notifyErrorRef = useRef(notifyError);
+  notifyErrorRef.current = notifyError;
   const [accounts, setAccounts] = useState([]);
-  const [expenseDetail, setExpenseDetail] = useState(null);
-  const [accountFileteredId, setAccountFileteredId] = useState("");
-  const [expenseTenure, setExpenseTenure] = useState(7);
-  const [dateRange, setDateRange] = useState([null, null]);
-  const [dateRangeSales, setDateRangeSales] = useState([null, null]);
-
+  const [accountId, setAccountId] = useState("");
+  const [dateRange, setDateRange] = useState(initialDateRange);
+  const [dateSelection, setDateSelection] = useState(dateRange);
+  const [direction, setDirection] = useState("ALL");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(INITIAL_PAGE_SIZE);
+  const [overview, setOverview] = useState(null);
+  const [activity, setActivity] = useState([]);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
-  const [accountDetailRequest, setAccountDetailRequest] = useState({
-    organizationId: 1,
-    startDate: null,
-    endDate: null,
-    transactionType: "DEBIT",
-    page: 0,
-    size: 10,
-    sortBy: "created_date",
-    sortDir: "desc",
-  });
-
-  const [saleChartRequest, setSaleChartRequest] = useState({
-    organizationId: 1,
-    startDate: null,
-    endDate: null,
-  });
-  const [accountDetailList, setAccountDetailList] = useState({
-    sum: 0,
-    pageData: [],
-  });
-  const pageSize = 10;
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [selectedActivity, setSelectedActivity] = useState(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [startDate, endDate] = dateRange;
-  const [startDateSales, endDateSales] = dateRangeSales;
+  const [selectedStartDate, selectedEndDate] = dateSelection;
+  const formattedStartDate = formatDateForApi(startDate);
+  const formattedEndDate = formatDateForApi(endDate);
 
-  const changeTransactionType = (type) => {
-    setSelectTransactionType(type);
-    setAccountDetailRequest({
-      ...accountDetailRequest,
-      transactionType: type,
-    });
-  };
-  const handleDateRangeChange = (update) => {
-    setDateRange(update);
-    if (update[0] != null && update[1] != null) {
-      let startingDate = update[0]?.toLocaleDateString().split("/");
-      startingDate =
-        startingDate[1] + "-" + startingDate[0] + "-" + startingDate[2];
-      let endingDate = update[1]?.toLocaleDateString().split("/");
-      endingDate = endingDate[1] + "-" + endingDate[0] + "-" + endingDate[2];
-
-      setAccountDetailRequest({
-        ...accountDetailRequest,
-        startDate: startingDate,
-        endDate: endingDate,
-      });
+  const loadOverview = useCallback(async () => {
+    setOverviewLoading(true);
+    try {
+      const response = await httpService.post(
+        "/revenue-analytics/cash-flow/overview",
+        {
+          startDate: formattedStartDate,
+          endDate: formattedEndDate,
+          accountId: accountId ? Number(accountId) : null,
+        }
+      );
+      setOverview(response.data || null);
+    } catch (err) {
+      notifyErrorRef.current(
+        err.message || "Failed to load cash-flow overview.",
+        err.data || "",
+        4000
+      );
+    } finally {
+      setOverviewLoading(false);
     }
-  };
-  const handleDateRangeChangeSales = (update) => {
-    setDateRangeSales(update);
-    if (update[0] != null && update[1] != null) {
-      let startingDate = update[0]?.toLocaleDateString().split("/");
-      startingDate =
-        startingDate[1] + "-" + startingDate[0] + "-" + startingDate[2];
-      let endingDate = update[1]?.toLocaleDateString().split("/");
-      endingDate = endingDate[1] + "-" + endingDate[0] + "-" + endingDate[2];
+  }, [accountId, formattedStartDate, formattedEndDate]);
 
-      setSaleChartRequest({
-        ...saleChartRequest,
-        startDate: startingDate,
-        endDate: endingDate,
-      });
+  const loadActivity = useCallback(async () => {
+    setActivityLoading(true);
+    try {
+      const response = await httpService.post(
+        "/revenue-analytics/cash-flow/activity",
+        {
+          startDate: formattedStartDate,
+          endDate: formattedEndDate,
+          accountId: accountId ? Number(accountId) : null,
+          direction,
+          page,
+          size: pageSize,
+        }
+      );
+      const pageData = response.data || {};
+      setActivity(pageData.content || []);
+      setTotalPages(pageData.totalPages || 0);
+      setTotalElements(pageData.totalElements || 0);
+    } catch (err) {
+      notifyErrorRef.current(
+        err.message || "Failed to load cash-flow activity.",
+        err.data || "",
+        4000
+      );
+    } finally {
+      setActivityLoading(false);
     }
-  };
+  }, [accountId, formattedStartDate, formattedEndDate, direction, page, pageSize]);
 
   useEffect(() => {
+    const fetchAccounts = async () => {
+      try {
+        const organization = JSON.parse(localStorage.getItem("organization")) || null;
+        if (!organization) return;
+        const response = await httpService.get(
+          `/organizationAccount/getAccountByOrgId/${organization.organizationId}`
+        );
+        setAccounts(response.data || []);
+      } catch (err) {
+        notifyErrorRef.current(
+          err.message || "Failed to load accounts.",
+          err.data || "",
+          4000
+        );
+      }
+    };
     fetchAccounts();
-    fetchPayables();
   }, []);
 
   useEffect(() => {
-    fetchAccountSum(accountFileteredId);
-  }, [accountFileteredId]);
+    loadOverview();
+  }, [loadOverview]);
 
   useEffect(() => {
-    fetchExpenseDetail(expenseTenure);
-  }, [expenseTenure]);
+    loadActivity();
+  }, [loadActivity]);
 
-  useEffect(() => {
-    fetchOrgAccountDetails();
-  }, [accountDetailRequest]);
+  const changeAccount = (nextAccountId) => {
+    setAccountId(nextAccountId);
+    setPage(0);
+  };
 
-  useEffect(() => {
-    fetchSalesData();
-  }, [saleChartRequest]);
-
-  const fetchAccounts = async () => {
-    try {
-      const sidebarData =
-        JSON.parse(localStorage.getItem("organization")) || null;
-      if (sidebarData) {
-        const response = await httpService.get(
-          `/organizationAccount/getAccountByOrgId/${sidebarData.organizationId}`
-        );
-        setAccounts(response.data || []);
-      }
-    } catch (err) {
-      notifyError("Failed to load accounts", 4000);
+  const handleDateRangeChange = (update) => {
+    setDateSelection(update);
+    if (update[0] && update[1]) {
+      setDateRange(update);
+      setPage(0);
     }
   };
 
-  const fetchAccountSum = async (accountId) => {
-    try {
-      let filterBy = accountId ? "account" : "organization";
-      let request = {
-        id: 1,
-        id2: accountId,
-        filteredBy: filterBy,
-      };
-
-      const organization =
-        JSON.parse(localStorage.getItem("organization")) || null;
-      if (organization) {
-        request.id = organization.organizationId;
-      }
-      const response = await httpService.post(
-        `/revenue-analytics/getOrgAccount`,
-        request
-      );
-      setAccountBalance(response.data);
-    } catch (err) {
-      notifyError("Failed to load projects", 4000);
-    }
+  const changeDirection = (nextDirection) => {
+    setDirection(nextDirection);
+    setPage(0);
   };
 
-  const fetchExpenseDetail = async (tenure) => {
-    try {
-      let request = {
-        orgId: 0,
-        tenure: tenure,
-      };
-
-      const organization =
-        JSON.parse(localStorage.getItem("organization")) || null;
-      if (organization) {
-        request.orgId = organization.organizationId;
-      }
-      const response = await httpService.post(
-        `/revenue-analytics/getExpenseDetailByTenure`,
-        request
-      );
-      setExpenseDetail(response.data);
-    } catch (err) {
-      notifyError("Failed to expense detail", 4000);
-    }
+  const refreshAll = async () => {
+    await Promise.all([loadOverview(), loadActivity()]);
   };
 
-  const fetchPayables = async () => {
-    try {
-      const organization =
-        JSON.parse(localStorage.getItem("organization")) || null;
-      if (organization) {
-        const response = await httpService.get(
-          `/revenue-analytics/getAnalyticsByORgId/${organization.organizationId}`
-        );
-        setPayables(response.data);
-      }
-    } catch (err) {
-      notifyError("Failed to load projects", 4000);
-    }
-  };
-
-  const fetchOrgAccountDetails = async () => {
-    try {
-      const organization =
-        JSON.parse(localStorage.getItem("organization")) || null;
-      if (organization) {
-        accountDetailRequest.organizationId = organization.organizationId;
-
-        if (!accountDetailRequest.startDate || !accountDetailRequest.endDate) {
-          accountDetailRequest.startDate = getFormattedDateNDaysAgo(7);
-          accountDetailRequest.endDate = getFormattedDateNDaysAgo(0);
+  const monthlyData = (overview?.monthly || [])
+    .slice()
+    .sort((a, b) => String(a.month).localeCompare(String(b.month)));
+  const chartData =
+    monthlyData.length > 0
+      ? {
+          labels: monthlyData.map((item) => {
+            const [year, month] = String(item.month).split("-");
+            const date = new Date(Number(year), Number(month) - 1, 1);
+            return date.toLocaleString("en", { month: "short", year: "numeric" });
+          }),
+          datasets: [
+            {
+              label: "Received",
+              data: monthlyData.map((item) => Number(item.period?.received || 0)),
+              fill: false,
+              borderColor: "#10b981",
+              backgroundColor: "#10b981",
+              tension: 0.35,
+              pointRadius: 3,
+            },
+            {
+              label: "Paid",
+              data: monthlyData.map((item) => Number(item.period?.paid || 0)),
+              fill: false,
+              borderColor: "#f43f5e",
+              backgroundColor: "#f43f5e",
+              tension: 0.35,
+              pointRadius: 3,
+            },
+          ],
         }
+      : null;
 
-        const response = await httpService.post(
-          `/revenue-analytics/getOrgAcctDetailByDateRange`,
-          accountDetailRequest
-        );
-        let data = {
-          sum: response.data.sum,
-          pageData: response.data?.pageData?.content,
-        };
-
-        setTotalElements(response.data.pageData?.totalElements);
-        setTotalPages(response.data.pageData?.totalPages);
-        setAccountDetailList(data);
-      }
-    } catch (err) {
-      notifyError("Failed to load projects", 4000);
-    }
-  };
-
-  const changeSelectedAccount = (accountId) => {
-    if (accountId) {
-      setAccountFileteredId(accountId);
-    } else {
-      setAccountFileteredId("");
-    }
-  };
-
-  const changeExpenseTenure = (tenure) => {
-    setExpenseTenure(tenure);
-  };
-
+  const currentBalances = overview?.currentBalances || {};
+  const period = overview?.period || {};
   const tableColumns = [
-    { header: "Amount", field: "amount" },
-    { header: "Project", field: "projectName" },
+    { header: "Date", field: "createdDate", render: (value) => nullableValue(value) },
+    { header: "Account", field: "accountName", render: (value) => nullableValue(value) },
     {
-      header: "Type",
-      field: "transactionType",
-      render: (value) => {
-        const baseClass = "font-semibold uppercase";
-        if (value === "CREDIT")
-          return (
-            <span>
-              <i className="fas fa-arrow-up text-red-500 mr-1"></i>
-              {value}
-            </span>
-          );
-        if (value === "DEBIT")
-          return (
-            <span>
-              <i className="fas fa-arrow-down text-emerald-500 mr-1"></i>
-              {value}
-            </span>
-          );
-        else
-          return (
-            <span>
-              <i className="fas fa-arrow-up text-red-500 mr-4"></i>
-              <i className="fas fa-arrow-down text-emerald-500 mr-4"></i>
-              {value}
-            </span>
-          );
+      header: "Direction",
+      field: "direction",
+      render: (value, row) => {
+        const color = directionStyle(row.direction);
+        const Icon =
+          row.direction === "RECEIVED"
+            ? FaArrowDown
+            : row.direction === "PAID"
+            ? FaArrowUp
+            : row.internalTransfer
+            ? FaExchangeAlt
+            : null;
+        return (
+          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${color}`}>
+            {Icon && <Icon />}
+            {directionLabel(row.direction)}
+          </span>
+        );
       },
     },
-    { header: "Date", field: "createdDate" },
+    {
+      header: "Amount",
+      field: "amount",
+      render: (value, row) => (
+        <span className="whitespace-nowrap font-mono font-semibold text-gray-800">
+          {formatCurrency(row.amount)}
+        </span>
+      ),
+    },
+    {
+      header: "Category",
+      field: "transactionCategory",
+      render: (value) => nullableValue(value),
+    },
+    { header: "Comments", field: "comments", render: (value) => nullableValue(value) },
+    { header: "Project", field: "projectName", render: (value) => nullableValue(value) },
+    { header: "Customer", field: "customerName", render: (value) => nullableValue(value) },
+    { header: "Unit", field: "unitSerialNo", render: (value) => nullableValue(value) },
   ];
 
-  const fetchSalesData = async () => {
-    setLoading(true);
-    try {
-      const organization =
-        JSON.parse(localStorage.getItem("organization")) || {};
-
-      saleChartRequest.organizationId = organization.organizationId;
-      if (!saleChartRequest.startDate || !saleChartRequest.endDate) {
-        saleChartRequest.startDate = getFormattedDateNDaysAgo(60);
-        saleChartRequest.endDate = getFormattedDateNDaysAgo(0);
-      }
-
-      console.log("saleChartRequest :: ", saleChartRequest);
-
-      const response = await httpService.post(
-        `/revenue-analytics/getOrgSalesByDate`,
-        saleChartRequest
-      );
-      const data = prepareSalesChartData(response.data, "#4c51bf", "Sales");
-      setSalesChart(data);
-    } catch (err) {
-      notifyError(err.message, err.data, 4000);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  function prepareSalesChartData(rawData, color = "#4c51bf", label) {
-    const MONTH_LABELS = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-
-    const sortedData = [...rawData].sort((a, b) => {
-      return a.year === b.year ? a.month - b.month : a.year - b.year;
-    });
-
-    const labels = sortedData.map(
-      ({ month, year }) => `${MONTH_LABELS[month - 1]} ${year}`
-    );
-    const data = sortedData.map(({ amount }) => amount || 0);
-
-    return {
-      labels,
-      datasets: [
-        {
-          label,
-          data,
-          fill: true,
-          borderColor: color,
-          backgroundColor: `${color}20`,
-          tension: 0.4,
-          pointRadius: 4,
-          pointBackgroundColor: color,
+  const details = selectedActivity
+    ? {
+        "Cash Flow": {
+          Direction: directionLabel(selectedActivity.direction),
+          Amount: formatCurrency(selectedActivity.amount),
+          "Internal Transfer": selectedActivity.internalTransfer ? "Yes" : "No",
+          Account: nullableValue(selectedActivity.accountName),
+          "Account Transaction Type": nullableValue(selectedActivity.accountTransactionType),
+          "Transaction Category": nullableValue(selectedActivity.transactionCategory),
+          Comments: nullableValue(selectedActivity.comments),
         },
-      ],
-    };
-  }
+        "Related Details": {
+          "Project Name": nullableValue(selectedActivity.projectName),
+          "Customer Name": nullableValue(selectedActivity.customerName),
+          "Unit Serial No": nullableValue(selectedActivity.unitSerialNo),
+          "Posting Date": nullableValue(selectedActivity.createdDate),
+          "Ledger Entry ID": nullableValue(selectedActivity.id),
+        },
+      }
+    : {};
 
-  const setPage = (pageNo) => {
-    setAccountDetailRequest({ ...accountDetailRequest, page: pageNo });
-  };
   return (
-    <>
-      <div className="container mx-auto p-4 mt-12">
-        <div className="w-full mb-6 ">
-          <div className="flex flex-wrap">
-            <div className="w-full">
-              <div className="flex flex-wrap justify-between">
-                <div className="w-47 md:w-47 sm:w-100 bg-white shadow-lg m-2 p-4 rounded-12">
-                  <h5 className="text-blueGray-400 uppercase font-bold text-xs">
-                    Account Balance
-                  </h5>
-                  <div className="flex flex-wrap justify-between">
-                    <div
-                      style={{ paddingTop: "3%" }}
-                      className="text-green-600"
-                    >
-                      <i
-                        className={
-                          "text-white p-3 text-center inline-flex items-center justify-center w-8 h-8 shadow-lg rounded-full bg-red-500 fas fa-dollar-sign"
-                        }
-                      ></i>
-                      <p className="d-inline ml-2">
-                        {parseFloat(accountBalance).toLocaleString()}
-                      </p>
-                    </div>
-                    <div className="w-30P w-50P">
-                      <select
-                        value={accountFileteredId}
-                        onChange={(e) => changeSelectedAccount(e.target.value)}
-                        className=" rounded px-3 mt-1 w-full"
-                        style={{ border: "none" }}
-                      >
-                        <option value="">All Account</option>
-                        {accounts.map((account) => (
-                          <option key={account.id} value={account.id}>
-                            {account.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-                <div className="w-47 md:w-47 sm:w-100 bg-white shadow-lg m-2 p-4 rounded-12">
-                  <h5 className="text-blueGray-400 uppercase font-bold text-xs">
-                    <i
-                      className={
-                        "text-white p-3 mr-1 text-center inline-flex items-center justify-center w-4 h-4 shadow-lg rounded-full bg-red-500 fas fa-dollar-sign"
-                      }
-                    ></i>
-                    Expense Detail
-                  </h5>
-                  <div className="flex flex-wrap justify-between">
-                    <div
-                      style={{ paddingTop: "1%" }}
-                      className="text-green-600"
-                    >
-                      <p className="text-blueGray-400 uppercase font-bold text-xs">
-                        Total Expense:{" "}
-                        <text className="text-green-600">
-                          { expenseDetail?.totalAmount ? parseFloat(expenseDetail?.totalAmount).toLocaleString() : "-"}
-                        </text>{" "}
-                      </p>
-                      <p className="text-blueGray-400 uppercase font-bold text-xs">
-                        Paid Amount:{" "}
-                        <text className="text-green-600">
-                           { expenseDetail?.amountPaid ? parseFloat(expenseDetail?.amountPaid).toLocaleString() : "-"}
-                        </text>{" "}
-                      </p>
-                      <p className="text-blueGray-400 uppercase font-bold text-xs">
-                        Credit Amount:{" "}
-                        <text className="text-green-600">
-                          { expenseDetail?.creditAmount ? parseFloat(expenseDetail?.creditAmount).toLocaleString() : "-"}
-                        
-                        </text>{" "}
-                      </p>
-                      {/* <i className={"text-white p-3 text-center inline-flex items-center justify-center w-8 h-8 shadow-lg rounded-full bg-red-500 fas fa-dollar-sign"}></i>
-                                            <p className="d-inline ml-2">{accountBalance}</p> */}
-                    </div>
-                    <div className="w-30P w-50P">
-                      <select
-                        value={expenseTenure}
-                        onChange={(e) => changeExpenseTenure(e.target.value)}
-                        className=" rounded px-3 mt-1 w-full"
-                        style={{ border: "none" }}
-                      >
-                        {TENURE_LIST.map((tenure) => (
-                          <option key={tenure.value} value={tenure.value}>
-                            {tenure.title}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-wrap justify-between">
-                <div className="w-47 md:w-47 m-2 sm:w-100">
-                  <Card
-                    props={{
-                      statSubtitle: "Total Payables",
-                      statTitle: payables?.totalPayableAmount,
-                      statIconName: "far fa-chart-bar",
-                      statIconColor: "bg-red-500",
-                    }}
-                  />
-                </div>
-                <div className="w-47 md:w-47 m-2 sm:w-100">
-                  <Card
-                    props={{
-                      statSubtitle: "Total Receivables",
-                      statTitle: payables?.totalReceivableAmount,
-                      statIconName: "far fa-chart-bar",
-                      statIconColor: "bg-red-500",
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
+    <div className="cash-flow-page">
+      <div className="cash-flow-header">
+        <div className="cash-flow-intro">
+          <p className="cash-flow-eyebrow">
+            Finance overview
+          </p>
+          <h1 className="cash-flow-title">Account Cash Flow</h1>
+          <p className="cash-flow-description">
+            Track money received and paid through organization accounts. These movements are not sales, expenses, or profit.
+          </p>
+        </div>
+        <div className="cash-flow-header-filters">
+          <div className="cash-flow-account-filter">
+            <label className="cash-flow-filter-label">
+              Organization account
+            </label>
+            <select
+              value={accountId}
+              onChange={(event) => changeAccount(event.target.value)}
+              className="cash-flow-select"
+            >
+              <option value="">All accounts</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="cash-flow-date-filter">
+            <label className="cash-flow-filter-label">Period</label>
+            <DateRangePicker
+              startDate={selectedStartDate}
+              endDate={selectedEndDate}
+              onChange={handleDateRangeChange}
+            />
+            {(!selectedStartDate || !selectedEndDate) && (
+              <p className="cash-flow-section-caption">
+                Select both dates to update the report. The current period remains applied until then.
+              </p>
+            )}
           </div>
         </div>
       </div>
 
-      <div className="container mx-auto p-4">
-        <div className="flex flex-wrap">
-          <div className="w-full">
-            <LineChartDynamic
-              chartData={salesChart}
-              title="Sales"
-              subtitle="Monthly Summary"
-              onChangeDate={handleDateRangeChangeSales}
-              startDate={startDateSales}
-              endDate={endDateSales}
-            />
+      <section className="cash-flow-section">
+        <div className="cash-flow-section-heading">
+          <div>
+            <h2 className="cash-flow-section-title">Selected period</h2>
+            <p className="cash-flow-section-caption">
+              {formattedStartDate} to {formattedEndDate}
+            </p>
+          </div>
+          {overviewLoading && <span className="cash-flow-loading">Updating overview…</span>}
+        </div>
+        <div className="cash-flow-period-grid">
+          <MetricCard label="Received" value={formatCurrency(period.received)} note="Account money received" icon={FaArrowDown} accent="emerald" />
+          <MetricCard label="Paid" value={formatCurrency(period.paid)} note="Account money paid" icon={FaArrowUp} accent="rose" />
+          <MetricCard label="Net cash flow" value={formatCurrency(period.net)} note="Received minus paid" icon={FaExchangeAlt} accent="indigo" />
+          <MetricCard label="Internal transfers in" value={formatCurrency(period.transferIn)} note="Transfer legs, not income" icon={FaExchangeAlt} accent="cyan" />
+          <MetricCard label="Internal transfers out" value={formatCurrency(period.transferOut)} note="Transfer legs, not spending" icon={FaExchangeAlt} accent="cyan" />
+          <MetricCard label="Unknown activity" value={formatCurrency(period.unknown)} note={`${Number(period.transactionCount || 0).toLocaleString()} ledger rows in this period`} icon={FaInfoCircle} accent="amber" />
+        </div>
+      </section>
+
+      <section className="cash-flow-section">
+        <h2 className="cash-flow-section-title cash-flow-section-title-spaced">Current balance snapshots</h2>
+        <div className="cash-flow-snapshot-grid">
+          <MetricCard
+            label={accountId ? "Current account balance" : "Current account balance · all accounts"}
+            value={formatCurrency(currentBalances.accountBalance)}
+            note="Current snapshot, not period-specific"
+            icon={FaExchangeAlt}
+            accent="indigo"
+          />
+          <MetricCard
+            label="Current customer receivables"
+            value={formatCurrency(currentBalances.customerReceivables)}
+            note="Organization-wide current snapshot"
+            icon={FaArrowDown}
+            accent="emerald"
+          />
+          <MetricCard
+            label="Current vendor payables"
+            value={formatCurrency(currentBalances.vendorPayables)}
+            note="Organization-wide current snapshot"
+            icon={FaArrowUp}
+            accent="rose"
+          />
+        </div>
+      </section>
+
+      <LineChartDynamic
+        chartData={chartData}
+        title="Monthly account movements"
+        subtitle="Cash flow · Received vs paid"
+        emptyMessage="No account activity was recorded for this period."
+        showDatePicker={false}
+      />
+
+      <section className="cash-flow-breakdown">
+        <div className="cash-flow-breakdown-heading">
+          <div>
+            <h2 className="cash-flow-section-title">Account breakdown</h2>
+            <p className="cash-flow-section-caption">
+              Period movements by account; includes accounts with no activity.
+            </p>
           </div>
         </div>
-      </div>
-      <div className="container mx-auto p-4">
-        <div className="flex flex-wrap">
-          <div className="w-full">
-            <DynamicTableComponentDateRange
-              fetchDataFunction={fetchOrgAccountDetails}
-              setPage={setPage}
-              page={accountDetailRequest.page}
-              data={accountDetailList.pageData}
-              columns={tableColumns}
-              pageSize={pageSize}
-              totalPages={totalPages}
-              totalElements={totalElements}
-              loading={loading}
-              title="Account Detail"
-              actions={[]}
-              onChangeDate={handleDateRangeChange}
-              startDate={startDate}
-              endDate={endDate}
-              changeTransactionType={changeTransactionType}
-              selectTransactionType={selectTransactionType}
-            />
-          </div>
+        <div className="cash-flow-breakdown-scroll">
+          <table className="cash-flow-breakdown-table">
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Current balance</th>
+                <th>Received</th>
+                <th>Paid</th>
+                <th>Net</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(overview?.accounts || []).length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="cash-flow-empty-cell">
+                    No account breakdown is available for this period.
+                  </td>
+                </tr>
+              ) : (
+                overview.accounts.map((account) => (
+                  <tr key={account.accountId}>
+                    <td className="cash-flow-account-name">{nullableValue(account.accountName)}</td>
+                    <td>{formatCurrency(account.currentBalance)}</td>
+                    <td className="cash-flow-received">{formatCurrency(account.period?.received)}</td>
+                    <td className="cash-flow-paid">{formatCurrency(account.period?.paid)}</td>
+                    <td className="cash-flow-net">{formatCurrency(account.period?.net)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-      </div>
-    </>
+      </section>
+
+      {(overview?.limitations || []).length > 0 && (
+        <section className="cash-flow-limitations">
+          <div className="cash-flow-limitations-heading">
+            <FaInfoCircle />
+            <h2 className="font-bold">Report limitations</h2>
+          </div>
+          <ul className="cash-flow-limitations-list">
+            {overview.limitations.map((limitation, index) => (
+              <li key={`${index}-${limitation}`}>{limitation}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* <DynamicTableComponentDateRange
+        fetchDataFunction={refreshAll}
+        setPage={setPage}
+        page={page}
+        setPageSize={setPageSize}
+        data={activity}
+        columns={tableColumns}
+        pageSize={pageSize}
+        totalPages={totalPages}
+        totalElements={totalElements}
+        loading={activityLoading}
+        title="Cash-flow activity"
+        actions={[
+          {
+            icon: FaEye,
+            onClick: (row) => {
+              setSelectedActivity(row);
+              setDetailsOpen(true);
+            },
+            title: "View details",
+            className: "text-indigo-600",
+          },
+        ]}
+        onChangeDate={handleDateRangeChange}
+        startDate={selectedStartDate}
+        endDate={selectedEndDate}
+        changeTransactionType={changeDirection}
+        selectTransactionType={direction}
+        transactionTypes={DIRECTIONS}
+      /> */}
+      <DynamicDetailsModal
+        isOpen={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        data={details}
+        title="Cash-flow activity details"
+      />
+    </div>
   );
 }

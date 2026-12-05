@@ -1,0 +1,388 @@
+.cash-flow-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 28px 24px;
+  color: #1f2937;
+}
+
+.cash-flow-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(460px, 600px);
+  align-items: end;
+  gap: 24px;
+  margin-bottom: 28px;
+  padding: 4px 2px;
+}
+
+.cash-flow-header-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+
+.cash-flow-intro {
+  min-width: 0;
+}
+
+.cash-flow-eyebrow {
+  margin: 0 0 6px;
+  color: #4f46e5;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cash-flow-title {
+  margin: 0;
+  color: #1e293b;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.cash-flow-description {
+  max-width: 720px;
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.cash-flow-account-filter {
+  min-width: 0;
+}
+
+.cash-flow-date-filter {
+  min-width: 0;
+}
+
+.cash-flow-date-filter .react-datepicker-wrapper {
+  display: block;
+  width: 100%;
+}
+
+.cash-flow-date-filter .react-datepicker__input-container {
+  width: 100%;
+}
+
+.cash-flow-date-filter input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #dbe2ea;
+  border-radius: 9px;
+  background-color: #fff;
+  padding: 9px 12px;
+  color: #334155;
+  font-size: 14px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.cash-flow-date-filter input:focus {
+  border-color: #818cf8;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+
+.cash-flow-filter-label {
+  display: block;
+  margin-bottom: 7px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.cash-flow-select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #dbe2ea;
+  border-radius: 9px;
+  background-color: #fff;
+  padding: 9px 36px 9px 12px;
+  color: #334155;
+  font-size: 14px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.cash-flow-select:focus {
+  border-color: #818cf8;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+
+.cash-flow-section {
+  margin-bottom: 28px;
+}
+
+.cash-flow-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.cash-flow-section-title {
+  margin: 0;
+  color: #334155;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.cash-flow-section-title-spaced {
+  margin-bottom: 12px;
+}
+
+.cash-flow-section-caption {
+  margin: 4px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.cash-flow-loading {
+  color: #4f46e5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cash-flow-period-grid,
+.cash-flow-snapshot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cash-flow-metric-card {
+  display: flex;
+  min-width: 0;
+  min-height: 118px;
+  align-items: center;
+  border: 1px solid #e8edf3;
+  border-left: 4px solid;
+  border-radius: 12px;
+  background: #fff;
+  padding: 17px 18px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.045);
+  transition: box-shadow 160ms ease, transform 160ms ease;
+}
+
+.cash-flow-metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.cash-flow-metric-content {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cash-flow-metric-copy {
+  min-width: 0;
+}
+
+.cash-flow-metric-label {
+  margin: 0;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.cash-flow-metric-value {
+  overflow-wrap: anywhere;
+  margin: 8px 0 0;
+  color: #1e293b;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.cash-flow-metric-note {
+  margin: 5px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.cash-flow-metric-icon {
+  display: flex;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 16px;
+}
+
+.cash-flow-breakdown {
+  overflow: hidden;
+  margin-bottom: 28px;
+  border: 1px solid #e8edf3;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.045);
+}
+
+.cash-flow-breakdown-heading {
+  padding: 17px 20px;
+  border-bottom: 1px solid #edf1f5;
+}
+
+.cash-flow-breakdown-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.cash-flow-breakdown-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.cash-flow-breakdown-table thead {
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cash-flow-breakdown-table th,
+.cash-flow-breakdown-table td {
+  padding: 12px 18px;
+  white-space: nowrap;
+}
+
+.cash-flow-breakdown-table th:not(:first-child),
+.cash-flow-breakdown-table td:not(:first-child) {
+  text-align: right;
+}
+
+.cash-flow-breakdown-table tbody tr {
+  border-top: 1px solid #f1f5f9;
+  transition: background-color 120ms ease;
+}
+
+.cash-flow-breakdown-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.cash-flow-account-name {
+  color: #334155;
+  font-weight: 600;
+}
+
+.cash-flow-breakdown-table td:not(:first-child) {
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.cash-flow-breakdown-table .cash-flow-received {
+  color: #047857;
+}
+
+.cash-flow-breakdown-table .cash-flow-paid {
+  color: #be123c;
+}
+
+.cash-flow-breakdown-table .cash-flow-net {
+  color: #1e293b;
+  font-weight: 700;
+}
+
+.cash-flow-empty-cell {
+  padding: 32px 16px !important;
+  color: #94a3b8 !important;
+  text-align: center !important;
+}
+
+.cash-flow-limitations {
+  margin-bottom: 28px;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  background: #fffbeb;
+  padding: 18px 20px;
+}
+
+.cash-flow-limitations-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #92400e;
+}
+
+.cash-flow-limitations-heading h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.cash-flow-limitations-list {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding-left: 20px;
+  color: #78350f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .cash-flow-period-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .cash-flow-page {
+    padding: 20px 14px;
+  }
+
+  .cash-flow-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+
+  .cash-flow-header-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cash-flow-account-filter {
+    width: 100%;
+  }
+
+  .cash-flow-period-grid,
+  .cash-flow-snapshot-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .cash-flow-metric-card {
+    min-height: 104px;
+    padding: 14px 15px;
+  }
+
+  .cash-flow-metric-value {
+    font-size: 19px;
+  }
+
+  .cash-flow-section-heading {
+    align-items: flex-start;
+  }
+}

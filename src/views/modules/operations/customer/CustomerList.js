@@ -4,7 +4,7 @@ import { MainContext } from "context/MainContext.js";
 import DynamicTableComponent from "../../../../components/table/DynamicTableComponent.js";
 import { useLocation } from "react-router-dom/cjs/react-router-dom.min.js";
 import DynamicDetailsModal from "components/CustomerComponents/DynamicModal.js";
-import { FaEye, FaPen, FaTrashAlt } from "react-icons/fa";
+import { FaCopy, FaEye, FaPen } from "react-icons/fa";
 import { RiAccountPinBoxFill } from "react-icons/ri";
 import { useHistory } from "react-router-dom/cjs/react-router-dom.min.js";
 import "../../../../assets/styles/custom/uploadImage.css";
@@ -257,19 +257,41 @@ export default function CustomerList() {
     toggleModal();
   };
 
-  const handleSendEmail = async (customer) => {
-    setLoading(true);
-    try {
-      const response = await httpService.post(
-        `/customer/sendCredentialEmail`,
-        customer
+  const handleCopyCredentials = async (customer) => {
+    if (
+      typeof customer.username !== "string" ||
+      !customer.username.trim() ||
+      typeof customer.password !== "string" ||
+      !customer.password.trim()
+    ) {
+      notifyError(
+        "Customer credentials are unavailable.",
+        "Both username and password are required to copy credentials.",
+        4000
       );
+      return;
+    }
 
-      notifySuccess(response?.data, 4000);
+    if (!navigator.clipboard?.writeText) {
+      notifyError(
+        "Clipboard access is unavailable.",
+        "Open this page in a secure context and allow clipboard access.",
+        4000
+      );
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(
+        `Portal: https://portal.propertydhoondo.com/\nUsername: ${customer.username}\nPassword: ${customer.password}`
+      );
+      notifySuccess("Customer credentials copied to clipboard.", 4000);
     } catch (err) {
-      notifyError(err.message, err.data, 4000);
-    } finally {
-      setLoading(false);
+      notifyError(
+        "Failed to copy customer credentials.",
+        "Please allow clipboard access and try again.",
+        4000
+      );
     }
   };
 
@@ -369,9 +391,9 @@ export default function CustomerList() {
     },
     { icon: FaPen, onClick: handleEdit, title: "Edit", className: "yellow" },
     {
-      icon: FaTrashAlt,
-      onClick: handleSendEmail,
-      title: "Send Credential Email",
+      icon: FaCopy,
+      onClick: handleCopyCredentials,
+      title: "Copy Credentials",
       className: "text-green-600",
     },
   ];

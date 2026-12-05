@@ -42,6 +42,7 @@ export default function DynamicTableComponent({
   secondButton = null,
   onPageSizeChange,
   getRowKey,
+  transactionTypes = TRANSACTION_TYPES,
 }) {
   const history = useHistory();
 
@@ -113,7 +114,7 @@ export default function DynamicTableComponent({
                 onChange={(e) => changeTransactionType(e.target.value)}
                 className="accountList rounded max-sm-w-full max-sm-text-center"
               >
-                {TRANSACTION_TYPES.map((type) => (
+                {transactionTypes.map((type) => (
                   <option key={type} value={type}>
                     {type}
                   </option>

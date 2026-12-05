@@ -41,6 +41,7 @@ export default function DynamicTableComponent({
   firstButton = null,
   secondButton = null,
   onPageSizeChange,
+  getRowKey,
 }) {
   const history = useHistory();
 
@@ -213,7 +214,7 @@ export default function DynamicTableComponent({
             ) : (
               data.map((item, index) => (
                 <tr
-                  key={index}
+                  key={getRowKey ? getRowKey(item) : index}
                   className={`${
                     index % 2 === 0 ? "bg-gray-50" : "bg-white"
                   } project-table-rows`}

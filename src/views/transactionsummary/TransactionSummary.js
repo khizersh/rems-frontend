@@ -1,13 +1,39 @@
 import React, { useEffect, useState, useContext } from "react";
 import httpService from "../../utility/httpService.js";
 import { MainContext } from "context/MainContext.js";
-import { useLocation } from "react-router-dom/cjs/react-router-dom.min.js";
 import DynamicDetailsModal from "components/CustomerComponents/DynamicModal.js";
-import { FaEye, FaPen, FaTrashAlt } from "react-icons/fa";
+import { FaEye } from "react-icons/fa";
 import DynamicTableComponentDateRange from "../../components/table/DynamicTableComponentDateRange.js";
-import { useHistory } from "react-router-dom/cjs/react-router-dom.min.js";
-import { getFormattedDateNDaysAgo } from "utility/Utility.js";
 import { MdPrint } from "react-icons/md";
+
+const nullableValue = (value) => (value === null || value === undefined || value === "" ? "—" : value);
+
+const getTransactionLabel = (transaction) => {
+  if (transaction?.transactionType === "CREDIT" || transaction?.direction === "NONE") {
+    return "Vendor Credit";
+  }
+  if (transaction?.direction === "IN") return "Received";
+  if (transaction?.direction === "OUT") return "Paid";
+  return "Unknown direction";
+};
+
+const getTransactionDirection = (transaction) => {
+  if (transaction?.transactionType === "CREDIT" || transaction?.direction === "NONE") {
+    return "NONE";
+  }
+  return transaction?.direction || "UNKNOWN";
+};
+
+const getAccountDisplay = (transaction) => {
+  if (transaction?.accountName) return transaction.accountName;
+  if (transaction?.vendorAccountName) {
+    return `Vendor: ${transaction.vendorAccountName} (No organization account assigned)`;
+  }
+  return "—";
+};
+
+const formatDateForReport = (date) =>
+  `${date.getDate()}-${date.getMonth() + 1}-${date.getFullYear()}`;
 
 export default function TransactionSummary() {
   const {
@@ -16,24 +42,20 @@ export default function TransactionSummary() {
     setBackdrop,
     setLoading,
     notifyError,
-    notifySuccess,
   } = useContext(MainContext);
-  const location = useLocation();
-
-  const [cId, setCId] = useState(null);
   const [isModalOpenAccount, setIsModalOpenAccount] = useState(false);
   const [selectedCustomerAccount, setSelectedCustomerAccount] = useState({});
   const [accounts, setAccounts] = useState([]);
   const [accountDetailList, setAccountDetailList] = useState([]);
   const [dateRange, setDateRange] = useState([null, null]);
-  const [fileteredId, setFileteredId] = useState(null);
+  const [filteredId, setFilteredId] = useState("");
   const [pageSize, setPageSize] = useState(10);
   const [accountDetailRequest, setAccountDetailRequest] = useState({
     organizationId: 0,
     startDate: null,
     endDate: null,
     filteredId: null,
-    transactionType: "DEBIT",
+    transactionType: "DEBIT_CREDIT",
     filteredBy: "all",
     page: 0,
     size: 0,
@@ -46,41 +68,37 @@ export default function TransactionSummary() {
   const [totalElements, setTotalElements] = useState(0);
   const [startDate, endDate] = dateRange;
 
-  const fetchOrgAccountDetails = async (fileteredId) => {
+  const buildReportRequest = (accountId = filteredId) => {
+    const organization = JSON.parse(localStorage.getItem("organization")) || {};
+    return {
+      ...accountDetailRequest,
+      organizationId: organization.organizationId,
+      startDate:
+        accountDetailRequest.startDate || formatDateForReport(new Date()),
+      endDate:
+        accountDetailRequest.endDate || formatDateForReport(new Date()),
+      filteredBy: accountId ? "account" : "all",
+      ...(accountId ? { filteredId: Number(accountId) } : { filteredId: null }),
+      size: pageSize,
+      page,
+    };
+  };
+
+  const fetchOrgAccountDetails = async () => {
     try {
       setLoading(true);
-      const organization =
-        JSON.parse(localStorage.getItem("organization")) || null;
-      if (organization) {
-        accountDetailRequest.organizationId = organization.organizationId;
+      const request = buildReportRequest();
+      const response = await httpService.post(
+        `/organizationAccount/getAccountDetailByDateRange`,
+        request,
+      );
 
-        if (!accountDetailRequest.startDate || !accountDetailRequest.endDate) {
-          accountDetailRequest.startDate = getFormattedDateNDaysAgo(0);
-          accountDetailRequest.endDate = getFormattedDateNDaysAgo(0);
-        }
-
-        accountDetailRequest.filteredBy = "all";
-        if (fileteredId) {
-          accountDetailRequest.filteredBy = "account";
-          accountDetailRequest.filteredId = fileteredId;
-        }
-
-        accountDetailRequest.size = pageSize;
-        accountDetailRequest.page = page;
-
-
-        const response = await httpService.post(
-          `/organizationAccount/getAccountDetailByDateRange`,
-          accountDetailRequest,
-        );
-
-        setTotalElements(response.data?.totalElements);
-        setTotalPages(response.data?.totalPages);
-        setAccountDetailList(response.data?.content);
-        setLoading(false);
-      }
+      setTotalElements(response.data?.totalElements || 0);
+      setTotalPages(response.data?.totalPages || 0);
+      setAccountDetailList(response.data?.content || []);
     } catch (err) {
-      notifyError(err.message, err.data, 4000);
+      notifyError(err.message || "Failed to load transaction summary.", err.data || "", 4000);
+    } finally {
       setLoading(false);
     }
   };
@@ -88,22 +106,21 @@ export default function TransactionSummary() {
   const handleDateRangeChange = (update) => {
     setDateRange(update);
     if (update[0] != null && update[1] != null) {
-      let startingDate = update[0]?.toLocaleDateString().split("/");
-      startingDate =
-        startingDate[1] + "-" + startingDate[0] + "-" + startingDate[2];
-      let endingDate = update[1]?.toLocaleDateString().split("/");
-      endingDate = endingDate[1] + "-" + endingDate[0] + "-" + endingDate[2];
-      setAccountDetailRequest({
-        ...accountDetailRequest,
+      const startingDate = formatDateForReport(update[0]);
+      const endingDate = formatDateForReport(update[1]);
+      setAccountDetailRequest((previous) => ({
+        ...previous,
         startDate: startingDate,
         endDate: endingDate,
-      });
+      }));
+      setPage(0);
     } else if (update[0] == null && update[1] == null) {
-      setAccountDetailRequest({
-        ...accountDetailRequest,
+      setAccountDetailRequest((previous) => ({
+        ...previous,
         startDate: null,
         endDate: null,
-      });
+      }));
+      setPage(0);
     }
   };
 
@@ -112,8 +129,8 @@ export default function TransactionSummary() {
   }, []);
 
   useEffect(() => {
-    fetchOrgAccountDetails(fileteredId);
-  }, [fileteredId, accountDetailRequest, page, pageSize]);
+    fetchOrgAccountDetails();
+  }, [filteredId, accountDetailRequest, page, pageSize]);
 
   const fetchAccounts = async () => {
     try {
@@ -126,115 +143,118 @@ export default function TransactionSummary() {
         setAccounts(response.data || []);
       }
     } catch (err) {
-      if (!cId) notifyError(err.message, err.data, 4000);
+      notifyError(err.message || "Failed to load accounts.", err.data || "", 4000);
     }
   };
 
   const changeSelectedAccount = (account) => {
-    setFileteredId(account);
+    setFilteredId(account);
+    setPage(0);
   };
 
   const tableColumns = [
-    { header: "Account", field: "accountName" },
     {
-      header: "Type",
+      header: "Account",
+      field: "accountName",
+      render: (value, transaction) => (
+        <span>
+          {getAccountDisplay(transaction)}
+          {!transaction?.accountName && transaction?.vendorAccountName && (
+            <span className="ml-1 rounded bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700">
+              Vendor
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      header: "Direction",
       field: "transactionType",
-      render: (value) => {
-        const baseClass = "font-semibold uppercase";
-        if (value === "CREDIT")
-          return (
-            <span className="text-red-600">
-              <i className="fas fa-arrow-up text-red-500 mr-1"></i>
-              {value}
-            </span>
-          );
-        if (value === "DEBIT")
-          return (
-            <span className="text-green-600">
-              <i className="fas fa-arrow-down text-emerald-500 mr-1"></i>
-              {value}
-            </span>
-          );
-        else
-          return (
-            <span>
-              <i className="fas fa-arrow-up text-emerald-500"></i>
-              <i className="fas fa-arrow-down text-red-500  mr-1"></i>
-              {value}
-            </span>
-          );
+      render: (value, transaction) => {
+        const direction = getTransactionDirection(transaction);
+        const color =
+          direction === "IN"
+            ? "text-green-600"
+            : direction === "OUT"
+            ? "text-red-600"
+            : direction === "NONE"
+            ? "text-purple-700"
+            : "text-gray-600";
+        return (
+          <span className={`font-semibold ${color}`}>
+            {direction === "IN" && <i className="fas fa-arrow-down mr-1"></i>}
+            {direction === "OUT" && <i className="fas fa-arrow-up mr-1"></i>}
+            {getTransactionLabel(transaction)}
+          </span>
+        );
       },
     },
-    { header: "Amount", field: "amount" },
-    { header: "Comments", field: "comments" },
-    { header: "Project", field: "projectName" },
-    { header: "Customer", field: "customerName" },
-    { header: "Unit", field: "unitSerialNo" },
-    { header: "Created Date", field: "createdDate" },
+    { header: "Amount", field: "amount", render: (value) => nullableValue(value) },
+    { header: "Comments", field: "comments", render: (value) => nullableValue(value) },
+    { header: "Project", field: "projectName", render: (value) => nullableValue(value) },
+    { header: "Customer", field: "customerName", render: (value) => nullableValue(value) },
+    { header: "Unit", field: "unitSerialNo", render: (value) => nullableValue(value) },
+    { header: "Created Date", field: "createdDate", render: (value) => nullableValue(value) },
   ];
 
   const handlePrint = async () => {
     setLoading(true);
 
     try {
-      setLoading(true);
       const organization =
         JSON.parse(localStorage.getItem("organization")) || {};
       if (organization) {
-        accountDetailRequest.organizationId = organization.organizationId;
-
-        if (!accountDetailRequest.startDate || !accountDetailRequest.endDate) {
-          accountDetailRequest.startDate = getFormattedDateNDaysAgo(0);
-          accountDetailRequest.endDate = getFormattedDateNDaysAgo(0);
-        }
-
-        accountDetailRequest.filteredBy = "all";
-        if (fileteredId) {
-          accountDetailRequest.filteredBy = "account";
-          accountDetailRequest.filteredId = fileteredId;
-        }
-
         const response = await httpService.post(
           `/organizationAccount/getAccountDetailByDateRangePrint`,
-          accountDetailRequest,
+          buildReportRequest(),
         );
 
-        let totalDebitAmount = 0;
-        let totalCreditAmount = 0;
-        response?.data?.forEach((transaction) => {
-          if (transaction.transactionType === "CREDIT") {
-            totalCreditAmount += transaction.amount;
-          }
-          if (transaction.transactionType === "DEBIT") {
-            totalDebitAmount += transaction.amount;
-          }
+        const transactions = response.data || [];
+        const totals = transactions.reduce(
+          (result, transaction) => {
+            const amount = Number(transaction.amount || 0);
+            const direction = getTransactionDirection(transaction);
+            if (direction === "IN") result.received += amount;
+            if (direction === "OUT") result.paid += amount;
+            if (getTransactionLabel(transaction) === "Vendor Credit") {
+              result.vendorCredit += amount;
+            }
+            return result;
+          },
+          { received: 0, paid: 0, vendorCredit: 0 }
+        );
+
+        const html = generateOrganizationLedgerHTML({
+          transactions,
+          organization,
+          totals,
         });
 
-        response.organizationTitle = organization?.name;
-        response.address = organization?.address;
-        response.numbers = organization?.contactNo;
-        response.totalDebitAmount = totalDebitAmount;
-        response.totalCreditAmount = totalCreditAmount;
-
-        const html = generateOrganizationLedgerHTML(response);
-
         const win = window.open("", "_blank");
+        if (!win) {
+          throw new Error("Please allow pop-ups to print the report.");
+        }
         win.document.write(html);
         win.document.close();
         win.focus();
         setTimeout(() => win.print(), 500); // slight delay to render
-        setLoading(false);
       }
     } catch (err) {
-      notifyError(err.message, err.data, 4000);
+      notifyError(err.message || "Failed to print transaction summary.", err.data || "", 4000);
+    } finally {
       setLoading(false);
     }
   };
 
   const generateOrganizationLedgerHTML = (input) => {
-    let data = input.data;
-    let mainData = input?.data;
     const formattedDate = new Date().toLocaleString();
+    const escapeHtml = (value) =>
+      String(nullableValue(value))
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
 
     return `
   <html>
@@ -256,19 +276,16 @@ export default function TransactionSummary() {
     <body>
       <div class="ledger-container">
         <div class="header">
-          <h2>${input?.organizationTitle}</h2>
-          <p>${input?.address}</p>
-          <p>${input?.numbers}</p>
+          <h2>${escapeHtml(input.organization?.name)}</h2>
+          <p>${escapeHtml(input.organization?.address)}</p>
+          <p>${escapeHtml(input.organization?.contactNo)}</p>
           <div class="ledger-title">ORGANIZATION ACCOUNT LEDGER</div>
         </div>
 
         <div>
-          <p><strong>Total Debit ↓:</strong> ${parseFloat(
-            input?.totalDebitAmount || 0,
-          ).toLocaleString()}</p>
-          <p><strong>Total Credit ↑:</strong> ${parseFloat(
-            input?.totalCreditAmount || 0,
-          ).toLocaleString()}</p>
+          <p><strong>Total Received:</strong> ${input.totals.received.toLocaleString()}</p>
+          <p><strong>Total Paid:</strong> ${input.totals.paid.toLocaleString()}</p>
+          <p><strong>Total Vendor Credit:</strong> ${input.totals.vendorCredit.toLocaleString()}</p>
           <p><strong>Ledger Date:</strong> ${formattedDate}</p>
         </div>
 
@@ -276,8 +293,8 @@ export default function TransactionSummary() {
           <thead>
             <tr>
               <th>Sr#</th>
-              <th>Account Name</th>
-              <th>Transaction Type</th>
+              <th>Account / Vendor</th>
+              <th>Direction</th>
               <th>Amount</th>
               <th>Narration</th>
               <th>Date</th>
@@ -285,23 +302,20 @@ export default function TransactionSummary() {
             </tr>
           </thead>
           <tbody>
-            ${data
+            ${input.transactions
               .map((detail, ind) => {
+                const direction = getTransactionDirection(detail);
+                const arrow =
+                  direction === "IN" ? "↓ " : direction === "OUT" ? "↑ " : "";
                 return `
                   <tr>
                     <td>${ind + 1}</td>
-                    <td>${detail?.accountName}</td>
-                    <td>${
-                      detail.transactionType == "CREDIT"
-                        ? "↑ CREDIT"
-                        : "↓ DEBIT" || ""
-                    }</td>
-                    <td>${parseFloat(detail.amount || 0).toLocaleString()}</td>
-                    <td>${detail.comments || "-"}</td>
-                    <td>${
-                      detail.createdDate ? detail.createdDate.split("T")[0] : ""
-                    }</td>
-                    <td>${detail.createdBy || "-"}</td>
+                    <td>${escapeHtml(getAccountDisplay(detail))}</td>
+                    <td>${arrow}${escapeHtml(getTransactionLabel(detail))}</td>
+                    <td>${Number(detail.amount || 0).toLocaleString()}</td>
+                    <td>${escapeHtml(detail.comments)}</td>
+                    <td>${escapeHtml(detail.createdDate ? detail.createdDate.split("T")[0] : "—")}</td>
+                    <td>${escapeHtml(detail.createdBy)}</td>
                   </tr>
                 `;
               })
@@ -326,19 +340,25 @@ export default function TransactionSummary() {
   const handleDetailModal = (data) => {
     const formattedAccountInfo = {
       "Transaction Info": {
-        "Account Name": data?.accountName,
-        "Transaction Type": data?.transactionType,
-        Amount: data?.amount,
-        Comments: data?.comments,
-        "Project Name": data?.projectName,
-        "Customer Name": data?.customerName,
-        "Unit Serial No": data?.unitSerialNo,
+        "Account / Vendor": getAccountDisplay(data),
+        "Organization Account Assigned": data?.vendorAccountName
+          ? data?.accountName
+            ? "Yes"
+            : "No"
+          : "—",
+        Direction: getTransactionLabel(data),
+        "Report Category": nullableValue(data?.transactionType),
+        Amount: nullableValue(data?.amount),
+        Comments: nullableValue(data?.comments),
+        "Project Name": nullableValue(data?.projectName),
+        "Customer Name": nullableValue(data?.customerName),
+        "Unit Serial No": nullableValue(data?.unitSerialNo),
       },
       "Audit Info": {
-        "Created By": data?.createdBy,
-        "Updated By": data?.updatedBy,
-        "Created Date": data?.createdDate,
-        "Updated Date": data?.updatedDate,
+        "Created By": nullableValue(data?.createdBy),
+        "Updated By": nullableValue(data?.updatedBy),
+        "Created Date": nullableValue(data?.createdDate),
+        "Updated Date": nullableValue(data?.updatedDate),
       },
     };
 
@@ -347,14 +367,15 @@ export default function TransactionSummary() {
   };
 
   const TRANSACTION_TYPES = [
-    { title: "CASH ACCOUNT", value: "DEBIT" },
-    { title: "LIABILITY ACCOUNT", value: "CREDIT" },
+    { title: "ALL TYPES", value: "DEBIT_CREDIT" },
+    { title: "PAID / RECEIVED", value: "DEBIT" },
+    { title: "VENDOR CREDIT", value: "CREDIT" },
   ];
 
   const onChangeType = (type) => {
-    setAccountDetailRequest({ ...accountDetailRequest, transactionType: type });
+    setAccountDetailRequest((previous) => ({ ...previous, transactionType: type }));
+    setPage(0);
   };
-  const onClickSearch = (type) => {};
 
   return (
     <>
@@ -372,7 +393,7 @@ export default function TransactionSummary() {
                 Select Account
               </label>
               <select
-                value={fileteredId}
+                value={filteredId}
                 onChange={(e) => changeSelectedAccount(e.target.value)}
                 className="border rounded-lg px-3 py-2 w-full"
               >
@@ -393,7 +414,6 @@ export default function TransactionSummary() {
                 onChange={(e) => onChangeType(e.target.value)}
                 className="border rounded-lg px-3 py-2 w-full"
               >
-                <option value="">All Types</option>
                 {TRANSACTION_TYPES.map((type) => (
                   <option key={type.value} value={type.value}>
                     {type.title}
@@ -406,12 +426,23 @@ export default function TransactionSummary() {
       </div>
 
       <div className="container mx-auto p-4">
+        {!loading &&
+          accountDetailList.length === 0 &&
+          filteredId &&
+          accountDetailRequest.transactionType === "CREDIT" && (
+          <div className="mb-3 rounded-lg border border-purple-200 bg-purple-50 p-4 text-sm text-purple-800">
+            Vendor credit is not assigned to a bank or cash account. Select All Accounts to view vendor credit transactions.
+          </div>
+        )}
         <DynamicTableComponentDateRange
           fetchDataFunction={fetchOrgAccountDetails}
           setPage={setPage}
           page={page}
           setPageSize={setPageSize}
           data={accountDetailList}
+          getRowKey={(transaction) =>
+            `${transaction.source ?? ""}-${transaction.sourceId ?? ""}-${transaction.transactionType ?? ""}`
+          }
           columns={tableColumns}
           pageSize={pageSize}
           totalPages={totalPages}

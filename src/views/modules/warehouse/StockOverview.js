@@ -27,9 +27,11 @@ import {
   formatCurrency,
   getPhysicalQty,
   getInvoicedQty,
+  getAdjustedQty,
   getUninvoicedQty,
   getIssuableQty,
   getInvoiceRate,
+  getAvailableStockValue,
   reserveStock,
   releaseReservedStock,
 } from "service/WarehouseService";
@@ -146,10 +148,7 @@ export default function StockOverview() {
       const totalItems = summaryData.length;
       const totalQuantity = summaryData.reduce((acc, item) => acc + getPhysicalQty(item), 0);
       const totalIssuable = summaryData.reduce((acc, item) => acc + getIssuableQty(item), 0);
-      const totalValue = summaryData.reduce(
-        (acc, item) => acc + (item.invoiceConfirmedStockValue ?? item.totalValue ?? 0),
-        0
-      );
+      const totalValue = summaryData.reduce((acc, item) => acc + getAvailableStockValue(item), 0);
       const lowStockCount = summaryData.filter((item) => getIssuableQty(item) <= 10).length;
 
       setStats({ totalItems, totalQuantity, totalIssuable, totalValue, lowStockCount });
@@ -181,7 +180,7 @@ export default function StockOverview() {
   summary.forEach((s) => {
     summaryByItem[s.itemId] = s;
   });
-  // Prefer the summary row (has issuable/invoiced fields); fall back to the raw stock row
+  // Prefer the summary row (has issuable/valued fields); fall back to the raw stock row
   const rowOf = (stock) => ({ ...stock, ...(summaryByItem[stock.itemId] || {}) });
   const openReservationAction = (action, rawStock) => {
     setReservationAction({ action, stock: rowOf(rawStock) });
@@ -264,10 +263,17 @@ export default function StockOverview() {
       ),
     },
     {
-      header: "Invoiced",
-      field: "invoicedQuantity",
+      header: "Invoiced / Expense",
+      field: "confirmedOrExpenseQuantity",
       render: (value, rawStock) => (
         <span className="font-mono text-blue-600">{formatQuantity(getInvoicedQty(rowOf(rawStock)))}</span>
+      ),
+    },
+    {
+      header: "Adjusted",
+      field: "adjustedQuantity",
+      render: (value, rawStock) => (
+        <span className="font-mono text-indigo-600">{formatQuantity(getAdjustedQty(rowOf(rawStock)))}</span>
       ),
     },
     {
@@ -294,27 +300,20 @@ export default function StockOverview() {
       ),
     },
     {
-      header: "Invoiced Avg Rate",
-      field: "invoiceConfirmedAverageRate",
+      header: "Avg Rate",
+      field: "averageRate",
       render: (value, rawStock) => (
         <span className="font-mono">{formatCurrency(getInvoiceRate(rowOf(rawStock)))}</span>
       ),
     },
     {
-      header: "Invoiced Stock Value",
-      field: "invoiceConfirmedStockValue",
-      render: (value, rawStock) => {
-        const stock = rowOf(rawStock);
-        return (
-          <span className="font-mono font-bold">
-            {formatCurrency(
-              stock.invoiceConfirmedStockValue ??
-                stock.totalValue ??
-                getIssuableQty(stock) * getInvoiceRate(stock)
-            )}
-          </span>
-        );
-      },
+      header: "Available Stock Value",
+      field: "totalValue",
+      render: (value, rawStock) => (
+        <span className="font-mono font-bold">
+          {formatCurrency(getAvailableStockValue(rowOf(rawStock)))}
+        </span>
+      ),
     },
     {
       header: "Status",
@@ -478,7 +477,7 @@ export default function StockOverview() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-gray-500 font-medium uppercase">Invoiced Stock Value</p>
+                <p className="text-xs text-gray-500 font-medium uppercase">Available Stock Value</p>
                 <p className="text-xl font-bold text-gray-800">{formatCurrency(stats.totalValue)}</p>
               </div>
               <div className="p-3 rounded-full" style={{ backgroundColor: "#fffbeb" }}>

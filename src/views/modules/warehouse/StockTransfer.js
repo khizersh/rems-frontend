@@ -127,7 +127,7 @@ export default function StockTransfer() {
     }
 
     if (selectedStock && parseFloat(transfer.quantity) > getIssuableQty(selectedStock)) {
-      newErrors.quantity = `Only invoiced stock can be transferred. Issuable: ${formatQuantity(
+      newErrors.quantity = `Only available valued stock can be transferred. Available: ${formatQuantity(
         getIssuableQty(selectedStock)
       )}`;
     }
@@ -534,7 +534,7 @@ export default function StockTransfer() {
                 <ul className="space-y-3 text-sm text-gray-700">
                   <li className="flex items-start">
                     <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center mr-3 mt-0.5">1</span>
-                    <span>Transfers use the source warehouse average rate automatically.</span>
+                    <span>Transfers use the source warehouse average rate and create no journal entry. Uninvoiced GRN stock cannot be transferred.</span>
                   </li>
                   <li className="flex items-start">
                     <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center mr-3 mt-0.5">2</span>

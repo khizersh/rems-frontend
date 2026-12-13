@@ -142,7 +142,7 @@ export default function MaterialIssue() {
     if (selectedStock) {
       const available = getIssuableQty(selectedStock);
       if (parseFloat(issue.quantity) > available) {
-        newErrors.quantity = `Only invoiced stock can be issued. Issuable: ${formatQuantity(available)}`;
+        newErrors.quantity = `Only available valued stock can be issued. Available: ${formatQuantity(available)}`;
       }
     }
 

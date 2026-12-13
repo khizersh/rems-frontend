@@ -25,6 +25,8 @@ import {
   getInvoiceRate,
 } from "service/WarehouseService";
 
+const hasTooManyDecimals = (v) => !/^\d*(\.\d{0,4})?$/.test(String(v).trim());
+
 export default function StockAdjustment() {
   const { loading, setLoading, notifyError, notifySuccess } = useContext(MainContext);
   const history = useHistory();
@@ -121,19 +123,25 @@ export default function StockAdjustment() {
 
     if (!adjustment.quantity || parseFloat(adjustment.quantity) <= 0) {
       newErrors.quantity = "Quantity must be greater than 0";
+    } else if (hasTooManyDecimals(adjustment.quantity)) {
+      newErrors.quantity = "Quantity supports at most 4 decimal places";
     }
 
-    // Adjustment-out consumes only invoiced (issuable) stock
+    // Adjustment-out consumes only available valued stock
     if (!adjustment.increase && selectedStock) {
       const available = getIssuableQty(selectedStock);
       if (parseFloat(adjustment.quantity) > available) {
-        newErrors.quantity = `Only invoiced stock can be adjusted out. Issuable: ${formatQuantity(available)}`;
+        newErrors.quantity = `Only available valued stock can be adjusted out. Available: ${formatQuantity(available)}`;
       }
     }
 
     // Adjustment-in requires a positive cost rate
-    if (adjustment.increase && (!adjustment.rate || parseFloat(adjustment.rate) <= 0)) {
-      newErrors.rate = "Rate must be greater than 0";
+    if (adjustment.increase) {
+      if (!adjustment.rate || parseFloat(adjustment.rate) <= 0) {
+        newErrors.rate = "Rate must be greater than 0";
+      } else if (hasTooManyDecimals(adjustment.rate)) {
+        newErrors.rate = "Rate supports at most 4 decimal places";
+      }
     }
 
     setErrors(newErrors);
@@ -402,16 +410,16 @@ export default function StockAdjustment() {
                         name="rate"
                         value={adjustment.rate}
                         onChange={handleChange}
-                        step="0.01"
-                        min="0.01"
-                        placeholder="0.00"
+                        step="0.0001"
+                        min="0.0001"
+                        placeholder="0.0000"
                         className={`w-full p-2 border rounded-lg text-sm font-mono ${
                           errors.rate ? "border-red-500" : "focus:ring-indigo-500"
                         } focus:outline-none focus:ring-2`}
                       />
                       {errors.rate && <p className="text-red-500 text-xs mt-1">{errors.rate}</p>}
                       <p className="text-gray-400 text-xs mt-1">
-                        Adjustment-in does not increase invoiced or issuable quantity.
+                        Added quantity becomes valued stock, available for reserve, issue or transfer. Not a vendor invoice.
                       </p>
                     </div>
                   )}

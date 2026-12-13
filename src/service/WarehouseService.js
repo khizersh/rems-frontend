@@ -160,8 +160,8 @@ export const getLowStockItems = async (threshold = 10) => {
 };
 
 /**
- * Adjust stock (increase or decrease)
- * @param {Object} data - { warehouseId, itemId, quantity, increase, remarks }
+ * Adjust stock (increase or decrease). Increases require a positive rate; decreases use the warehouse weighted-average cost.
+ * @param {Object} data - { warehouseId, itemId, quantity, increase, rate (increase only), remarks }
  */
 export const adjustStock = async (data) => {
   return httpService.post("/stock/adjust", data);
@@ -363,34 +363,51 @@ const num = (v) => Number(v || 0);
 export const getPhysicalQty = (stock) => num(stock?.physicalQuantity ?? stock?.quantity);
 
 /**
- * Invoiced stock confirmed by vendor invoices
+ * Valued quantity from vendor invoices or direct expense purchases
  */
-export const getInvoicedQty = (stock) => num(stock?.invoicedQuantity);
+export const getInvoicedQty = (stock) =>
+  num(stock?.confirmedOrExpenseQuantity ?? stock?.invoicedQuantity);
 
 /**
- * Physical stock not yet invoiced
+ * Valued quantity originating from positive stock adjustments
+ */
+export const getAdjustedQty = (stock) => num(stock?.adjustedQuantity);
+
+/**
+ * Physical stock not yet in either valued pool
  */
 export const getUninvoicedQty = (stock) =>
   stock?.uninvoicedQuantity != null
     ? num(stock.uninvoicedQuantity)
-    : Math.max(getPhysicalQty(stock) - getInvoicedQty(stock), 0);
+    : Math.max(getPhysicalQty(stock) - getInvoicedQty(stock) - getAdjustedQty(stock), 0);
 
 /**
  * Maximum quantity that can be issued/transferred/adjusted out.
  * Summary responses return issuableQuantity (alias availableQuantity);
- * raw Stock responses only have invoicedQuantity and reservedQuantity.
+ * raw Stock responses only have the valued pools and reservedQuantity.
  */
 export const getIssuableQty = (stock) => {
   if (stock?.issuableQuantity != null) return num(stock.issuableQuantity);
   if (stock?.availableQuantity != null) return num(stock.availableQuantity);
-  return Math.max(getInvoicedQty(stock) - num(stock?.reservedQuantity), 0);
+  return Math.max(
+    getInvoicedQty(stock) + getAdjustedQty(stock) - num(stock?.reservedQuantity),
+    0
+  );
 };
 
 /**
- * Invoice-confirmed average rate
+ * Weighted-average rate of the entire valued pool
  */
 export const getInvoiceRate = (stock) =>
-  num(stock?.invoiceConfirmedAverageRate ?? stock?.averageRate ?? stock?.avgRate);
+  num(stock?.averageRate ?? stock?.avgRate ?? stock?.invoiceConfirmedAverageRate);
+
+/**
+ * Weighted-average value of the available (unreserved) quantity
+ */
+export const getAvailableStockValue = (stock) =>
+  stock?.totalValue != null
+    ? num(stock.totalValue)
+    : getIssuableQty(stock) * getInvoiceRate(stock);
 
 /**
  * Get warehouse type badge color

@@ -28,6 +28,7 @@ const UserDropdown = () => {
   const logout = () => {
     notifySuccess("Logout Successfully!", 3000);
     localStorage.removeItem("token");
+    localStorage.removeItem("username");
     history.push("/auth/login");
   };
 

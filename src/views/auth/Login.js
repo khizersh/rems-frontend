@@ -41,6 +41,7 @@ export default function Login() {
       localStorage.setItem("roles", JSON.stringify(role || []));
       localStorage.setItem("sidebar", JSON.stringify(sidebar || []));
       localStorage.setItem("organization", JSON.stringify(organization));
+      localStorage.setItem("username", res.data.username || formData.email);
 
       notifySuccess(res.responseMessage, 3000);
 

@@ -14,6 +14,8 @@ export const getOrgId = () => {
   return org.organizationId;
 };
 
+export const getLoggedInUserName = () => localStorage.getItem("username") || "";
+
 export const formatCurrency = (amount) => {
   if (amount == null) return "—";
   return Number(amount).toLocaleString("en-PK", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -264,6 +266,7 @@ export const deleteAmendment = async (id) => {
 
 // ─── PAYROLL & SALARY SLIP APIs ─────────────────────────
 
+// data: { organizationId, payrollMonth, payrollYear, processedBy }
 export const processPayroll = async (data) => {
   return httpService.post("/hr/payroll/process", data);
 };
@@ -284,12 +287,21 @@ export const getSlipsByOrgMonth = async (orgId, month, year) => {
   return httpService.get(`/hr/payroll/salary-slips/organization/${orgId}?month=${month}&year=${year}`);
 };
 
-export const markSlipPaid = async (id) => {
-  return httpService.put(`/hr/payroll/salary-slip/mark-paid/${id}`, {});
+export const getOrgAccounts = async (orgId) => {
+  return httpService.get(`/organizationAccount/getAccountByOrgId/${orgId}`);
 };
 
-export const markAllSlipsPaid = async (orgId, month, year) => {
-  return httpService.put(`/hr/payroll/salary-slips/mark-all-paid/${orgId}?month=${month}&year=${year}`, {});
+// Query-parameter PUT; no request body
+export const markSlipPaid = async (slipId, organizationAccountId, paidBy) => {
+  return httpService.put(
+    `/hr/payroll/salary-slip/mark-paid/${slipId}?organizationAccountId=${encodeURIComponent(organizationAccountId)}&paidBy=${encodeURIComponent(paidBy)}`
+  );
+};
+
+export const markAllSlipsPaid = async (orgId, month, year, organizationAccountId, paidBy) => {
+  return httpService.put(
+    `/hr/payroll/salary-slips/mark-all-paid/${orgId}?month=${month}&year=${year}&organizationAccountId=${encodeURIComponent(organizationAccountId)}&paidBy=${encodeURIComponent(paidBy)}`
+  );
 };
 
 export const getPayrollHistory = async (orgId, page = 0, size = 12) => {

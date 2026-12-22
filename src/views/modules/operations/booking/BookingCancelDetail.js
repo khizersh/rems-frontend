@@ -11,6 +11,24 @@ import "../../../../assets/styles/responsive.css";
 import { RxCross2 } from "react-icons/rx";
 import { paymentTypes } from "utility/Utility.js";
 
+const getNumber = (...values) => {
+  for (const value of values) {
+    if (value !== undefined && value !== null && value !== "") {
+      const number = Number(value);
+      if (!Number.isNaN(number)) return number;
+    }
+  }
+  return null;
+};
+
+const formatRs = (value) =>
+  value === null
+    ? "Unavailable"
+    : `Rs.${Number(value).toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+
 export default function BookingCancelDetail() {
   const {
     loading,
@@ -37,6 +55,7 @@ export default function BookingCancelDetail() {
     paymentDocNo: 0,
     paymentDocDate: new Date().toISOString().slice(0, 16),
     createdDate: new Date().toISOString().slice(0, 16),
+    comments: "",
   });
 
   const fetchExpenseList = async () => {
@@ -127,13 +146,13 @@ export default function BookingCancelDetail() {
             organizationAccountId: request.organizationAccountId,
             chequeNo: request.paymentDocNo,
             chequeDate: request.paymentDocDate,
-            comments: "",
+            comments: request.comments,
           },
         ],
       };
       console.log("requestBody :: ", requestBody);
       const data = await httpService.post(
-        `/booking/${customerPayableId}/addPaymentDetails`,
+        `/customerpayable/${customerPayableId}/addPaymentDetails`,
         requestBody
       );
       notifySuccess(data.responseMessage, 3000);
@@ -144,8 +163,89 @@ export default function BookingCancelDetail() {
     }
   };
 
+  const bookingData =
+    selectedBooking?.booking ||
+    selectedBooking?.details?.booking ||
+    selectedBooking ||
+    {};
+  const bookingType = String(
+    bookingData.bookingType || selectedBooking?.bookingType || "",
+  ).toUpperCase();
+  const isExistingBooking = bookingType === "EXISTING";
+  const historicalPaid = getNumber(
+    bookingData.paidAmount,
+    bookingData.alreadyPaidAmount,
+    bookingData.historicalPaidAmount,
+    bookingData.historicalPaid,
+    bookingData.openingPaidAmount,
+    selectedBooking?.paidAmount,
+    selectedBooking?.alreadyPaidAmount,
+    selectedBooking?.historicalPaidAmount,
+  );
+  const newPayments = getNumber(
+    bookingData.activeCloudREMSPayments,
+    bookingData.cloudREMSPayments,
+    bookingData.newPayments,
+    bookingData.cloudRemsPaymentsReceived,
+    bookingData.cloudRemsPaid,
+    selectedBooking?.activeCloudREMSPayments,
+    selectedBooking?.cloudREMSPayments,
+    selectedBooking?.newPayments,
+    selectedBooking?.cloudRemsPaymentsReceived,
+  );
+  const totalPaid = getNumber(
+    bookingData.totalPaid,
+    bookingData.totalPaidAmount,
+    selectedBooking?.totalPaidAmount,
+    selectedBooking?.totalPaid,
+  );
+  const cancellationFee = getNumber(
+    bookingData.cancellationFee,
+    bookingData.cancellationFees,
+    bookingData.totalCancelDeductions,
+    selectedBooking?.cancellationFees,
+    selectedBooking?.cancellationFee,
+  );
+  const authoritativeRefund = getNumber(
+    bookingData.refundAmount,
+    bookingData.expectedRefund,
+    bookingData.totalCancelRefund,
+    selectedBooking?.refundAmount,
+    selectedBooking?.expectedRefund,
+    selectedBooking?.totalCancelRefund,
+  );
+  const refundPreview =
+    historicalPaid !== null &&
+    newPayments !== null &&
+    cancellationFee !== null
+      ? historicalPaid + newPayments - cancellationFee
+      : null;
+  const refundAmount =
+    authoritativeRefund !== null ? authoritativeRefund : refundPreview;
+  const calculatedTotalPaid =
+    totalPaid !== null
+      ? totalPaid
+      : historicalPaid !== null && newPayments !== null
+        ? historicalPaid + newPayments
+        : null;
+
   return (
     <>
+      {isExistingBooking && (
+        <div className="container mx-auto px-4 pt-4">
+          <div className="rounded bg-white p-5 shadow-lg">
+            <h3 className="mb-4 text-lg font-bold">Refund Summary</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div><span className="font-bold">Historical Paid:</span> {formatRs(historicalPaid)}</div>
+              <div><span className="font-bold">New Payments:</span> {formatRs(newPayments)}</div>
+              <div><span className="font-bold">Total Paid:</span> {formatRs(calculatedTotalPaid)}</div>
+              <div><span className="font-bold">Cancellation Fee:</span> {formatRs(cancellationFee)}</div>
+              <div><span className="font-bold">Refund Amount:</span> {formatRs(refundAmount)}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isModalOpen ? (
         <div>
           <div className="payback-modal inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
@@ -272,6 +372,22 @@ export default function BookingCancelDetail() {
                         value={request.createdDate}
                         onChange={changeRequest}
                         className="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="w-full lg:w-12/12 px-2 mb-2">
+                    <div className="relative w-full mb-2">
+                      <label className="block uppercase text-blueGray-500 text-xs font-bold mb-2">
+                        Comments
+                      </label>
+                      <textarea
+                        name="comments"
+                        value={request.comments}
+                        onChange={changeRequest}
+                        className="border rounded px-3 py-2 w-full"
+                        placeholder="Enter comments"
+                        rows="3"
                       />
                     </div>
                   </div>

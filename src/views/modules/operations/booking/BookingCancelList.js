@@ -48,6 +48,7 @@ export default function BookingCancelList() {
     paymentDocNo: 0,
     paymentDocDate: new Date().toISOString().slice(0, 16),
     createdDate: new Date().toISOString().slice(0, 16),
+    comments: "",
   });
   const [editFeeRequest, setEditFeeRequest] = useState({
     id: "",
@@ -324,7 +325,7 @@ export default function BookingCancelList() {
             organizationAccountId: paybackRequest.organizationAccountId,
             chequeNo: paybackRequest.paymentDocNo,
             chequeDate: paybackRequest.paymentDocDate,
-            comments: "",
+            comments: paybackRequest.comments,
           },
         ],
       };
@@ -540,6 +541,22 @@ export default function BookingCancelList() {
                           value={paybackRequest.createdDate}
                           onChange={changePaybackRequest}
                           className="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-300"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="w-full lg:w-12/12 px-2 mb-2">
+                      <div className="relative w-full mb-2">
+                        <label className="block uppercase text-blueGray-500 text-xs font-bold mb-2">
+                          Comments
+                        </label>
+                        <textarea
+                          name="comments"
+                          value={paybackRequest.comments}
+                          onChange={changePaybackRequest}
+                          className="border rounded px-3 py-2 w-full"
+                          placeholder="Enter comments"
+                          rows="3"
                         />
                       </div>
                     </div>

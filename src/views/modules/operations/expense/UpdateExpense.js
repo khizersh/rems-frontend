@@ -7,6 +7,20 @@ import { useHistory, useParams } from "react-router-dom/cjs/react-router-dom.min
 import { IoArrowBackOutline } from "react-icons/io5";
 import { FaReceipt } from "react-icons/fa";
 
+const getLocalDate = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const getCurrentLocalTime = (date = new Date()) => {
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const seconds = String(date.getSeconds()).padStart(2, "0");
+  return `${hours}:${minutes}:${seconds}`;
+};
+
 
 const UpdateExpense = () => {
   const { notifySuccess, notifyError } = useContext(MainContext);
@@ -27,7 +41,7 @@ const UpdateExpense = () => {
     expenseCOAId: 0,
     chequeDate: new Date().toISOString().slice(0, 16),
     expenseTitle: "",
-    createdDate: new Date().toISOString().slice(0, 16),
+    createdDate: getLocalDate(),
     bankName: "",
     comments: "",
   });
@@ -61,7 +75,7 @@ const UpdateExpense = () => {
       expenseCOAId: 0,
       chequeDate: new Date().toISOString().slice(0, 16),
       expenseTitle: "",
-      createdDate: new Date().toISOString().slice(0, 16),
+      createdDate: getLocalDate(),
       bankName: "",
       comments: "",
     });
@@ -160,6 +174,9 @@ const UpdateExpense = () => {
       setFormData((prev) => ({
         ...prev,
         ...expense,
+        createdDate: expense.createdDate
+          ? String(expense.createdDate).slice(0, 10)
+          : getLocalDate(),
         accountGroupId: expense.accountGroupId || "",
         expenseCOAId: expense.expenseCOAId || "",
       }));
@@ -215,6 +232,9 @@ const UpdateExpense = () => {
         amountPaid: parseFloat(formData.amountPaid || 0),
         creditAmount: parseFloat(formData.creditAmount || 0),
         totalAmount: parseFloat(formData.totalAmount || 0),
+        createdDate: formData.createdDate
+          ? `${formData.createdDate}T${getCurrentLocalTime()}`
+          : formData.createdDate,
       };
 
       const response = await httpService.post(
@@ -469,7 +489,7 @@ const UpdateExpense = () => {
                     <div className="w-full lg:w-4/12 px-2 mb-3">
                       <InputField
                         label="Created Date"
-                        type="datetime-local"
+                        type="date"
                         name="createdDate"
                         value={formData.createdDate}
                         onChange={handleChange}

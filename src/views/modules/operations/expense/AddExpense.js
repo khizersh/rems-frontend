@@ -2,7 +2,11 @@ import { MainContext } from "context/MainContext";
 import React, { useContext, useEffect, useState } from "react";
 import httpService from "utility/httpService";
 import { TbFileExport } from "react-icons/tb";
-import { EXPENSE_TYPE } from "utility/Utility";
+import {
+  EXPENSE_TYPE,
+  INDIRECT_EXPENSE_CATEGORY_ID,
+  paymentTypes,
+} from "utility/Utility";
 import { IoArrowBackOutline } from "react-icons/io5";
 import {
   FaTools,
@@ -14,7 +18,20 @@ import {
   FaCalendarAlt,
 } from "react-icons/fa";
 import { useHistory } from "react-router-dom/cjs/react-router-dom.min";
-import { INDIRECT_EXPENSE_CATEGORY_ID, paymentTypes } from "utility/Utility";
+
+const getLocalDate = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const getCurrentLocalTime = (date = new Date()) => {
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const seconds = String(date.getSeconds()).padStart(2, "0");
+  return `${hours}:${minutes}:${seconds}`;
+};
 
 const AddExpense = () => {
   const { notifySuccess, notifyError, setLoading, loading } =
@@ -36,7 +53,7 @@ const AddExpense = () => {
     expenseType: "MISCELLANEOUS",
     expenseTitle: "",
     comments: "",
-    createdDate: new Date().toISOString().slice(0, 16),
+    createdDate: getLocalDate(),
     bankName: "",
   });
 
@@ -77,7 +94,7 @@ const AddExpense = () => {
       paymentType: "CASH",
       chequeNumber: "",
       chequeDate: new Date().toISOString().slice(0, 16),
-      createdDate: new Date().toISOString().slice(0, 16),
+      createdDate: getLocalDate(),
       bankName: "",
     });
     setPurchaseOrderItemList([
@@ -271,6 +288,9 @@ const AddExpense = () => {
         amountPaid: paidAmt,
         creditAmount: creditAmt,
         totalAmount: paidAmt + creditAmt,
+        createdDate: formData.createdDate
+          ? `${formData.createdDate}T${getCurrentLocalTime()}`
+          : formData.createdDate,
       };
 
       if (requestBody.totalAmount <= 0) {
@@ -623,7 +643,7 @@ const AddExpense = () => {
                     <div className="w-full px-2 mb-3">
                       <InputField
                         label="Created Date"
-                        type="datetime-local"
+                        type="date"
                         name="createdDate"
                         value={formData.createdDate}
                         onChange={handleChange}
@@ -729,7 +749,7 @@ const AddExpense = () => {
                 <div className="w-full lg:w-4/12 px-2 mb-3">
                   <InputField
                     label="Created Date"
-                    type="datetime-local"
+                    type="date"
                     name="createdDate"
                     value={formData.createdDate}
                     onChange={handleChange}

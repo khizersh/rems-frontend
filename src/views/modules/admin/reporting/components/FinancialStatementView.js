@@ -6,6 +6,50 @@ import { formatCurrency } from "../downloadReportsConfig";
 
 const fmt = (v) => formatCurrency(v);
 
+const isDebitNormalAccountType = (accountType) => {
+  const type = String(accountType || "").toUpperCase();
+  return (
+    type.includes("ASSET") ||
+    type.includes("EXPENSE") ||
+    type.includes("COST") ||
+    type.includes("DEBIT")
+  );
+};
+
+const isCreditNormalAccountType = (accountType) => {
+  const type = String(accountType || "").toUpperCase();
+  return (
+    type.includes("LIABILITY") ||
+    type.includes("EQUITY") ||
+    type.includes("REVENUE") ||
+    type.includes("INCOME") ||
+    type.includes("CREDIT")
+  );
+};
+
+const getTrialBalanceClosingTotals = (sections) =>
+  (sections || []).reduce(
+    (totals, section) =>
+      (section.lines || []).reduce((result, line) => {
+        const balance = Number(line.closingBalance);
+        if (!Number.isFinite(balance)) return result;
+
+        if (isDebitNormalAccountType(line.accountType)) {
+          if (balance >= 0) result.debit += Math.abs(balance);
+          else result.credit += Math.abs(balance);
+        } else if (isCreditNormalAccountType(line.accountType)) {
+          if (balance <= 0) result.credit += Math.abs(balance);
+          else result.debit += Math.abs(balance);
+        } else if (balance >= 0) {
+          result.debit += balance;
+        } else {
+          result.credit += Math.abs(balance);
+        }
+        return result;
+      }, totals),
+    { debit: 0, credit: 0 }
+  );
+
 /**
  * Renders a FinancialStatementReport (download API JSON preview).
  */
@@ -15,6 +59,10 @@ export default function FinancialStatementView({ report, reportKey }) {
   const totals = report.totals || {};
   const sections = report.sections || [];
   const alerts = report.validationAlerts || [];
+  const trialBalanceClosingTotals =
+    reportKey === "trial-balance"
+      ? getTrialBalanceClosingTotals(sections)
+      : null;
 
   const totalsCards = useMemo(() => {
     switch (reportKey) {
@@ -23,7 +71,8 @@ export default function FinancialStatementView({ report, reportKey }) {
           { label: "Total Opening", value: totals.totalOpening },
           { label: "Total Debit", value: totals.totalDebit },
           { label: "Total Credit", value: totals.totalCredit },
-          { label: "Total Closing", value: totals.totalClosing },
+          { label: "Closing Debit", value: trialBalanceClosingTotals?.debit },
+          { label: "Closing Credit", value: trialBalanceClosingTotals?.credit },
         ];
       case "profit-loss":
         return [
@@ -45,7 +94,7 @@ export default function FinancialStatementView({ report, reportKey }) {
       default:
         return [];
     }
-  }, [reportKey, totals]);
+  }, [reportKey, totals, trialBalanceClosingTotals]);
 
   const isLedger =
     reportKey === "general-ledger" ||

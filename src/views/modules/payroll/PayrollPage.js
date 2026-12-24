@@ -3,11 +3,13 @@ import { MainContext } from "context/MainContext";
 import {
   processPayroll,
   getSlipsByOrgMonth,
+  getSalarySlipById,
   markSlipPaid,
   markAllSlipsPaid,
   getOrgAccounts,
   getPayrollHistory,
   cancelPayroll,
+  cancelSalarySlip,
   getOrgId,
   getLoggedInUserName,
   formatCurrency,
@@ -53,6 +55,8 @@ export default function PayrollPage() {
   // Salary Slips
   const [slips, setSlips] = useState([]);
   const [slipLoading, setSlipLoading] = useState(false);
+  const [cancellingSlipId, setCancellingSlipId] = useState(null);
+  const [slipCancellationError, setSlipCancellationError] = useState("");
 
   // Payroll History
   const [history, setHistory] = useState([]);
@@ -155,15 +159,24 @@ export default function PayrollPage() {
         payrollYear: year,
         processedBy: getLoggedInUserName(),
       });
-      setProcessResult(res.data);
-      notifySuccess(res.responseMessage || "Payroll processed successfully");
-      refreshHistory();
+      const result = res.data || {};
+      const errors = Array.isArray(result.errors) ? result.errors : [];
+      setProcessResult(result);
+
+      if (errors.length > 0) {
+        setProcessMessage({
+          type: "error",
+          text: "Payroll processing completed with errors.",
+        });
+        notifyError("Payroll processing completed with errors.");
+      } else {
+        notifySuccess(res.responseMessage || "Payroll processed successfully");
+        refreshHistory();
+      }
     } catch (err) {
       // httpService throws for any responseCode other than "0000"
       const detail = typeof err.data === "string" && err.data ? err.data : err.message;
-      if (err.code === "0001" || err.code === "0002") {
-        setProcessMessage({ type: "warning", text: detail || "Payroll could not be processed" });
-      } else if (err.code === "9999") {
+      if (err.code === "9999") {
         const text = detail || "Payroll processing failed";
         setProcessMessage({ type: "error", text });
         notifyError(text);
@@ -255,6 +268,49 @@ export default function PayrollPage() {
       notifyError(err.message || "Cancel failed");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCancelSalarySlip = async (slip) => {
+    if (!window.confirm(`Cancel salary slip for ${slip.employeeName || "this employee"}?`)) return;
+
+    setCancellingSlipId(slip.id);
+    setSlipCancellationError("");
+    try {
+      await cancelSalarySlip(slip.id);
+      let updatedSlip = null;
+      try {
+        const slipRes = await getSalarySlipById(slip.id);
+        updatedSlip =
+          slipRes.data?.salarySlip ||
+          slipRes.data?.slip ||
+          slipRes.data ||
+          null;
+      } catch (_) {
+        updatedSlip = { ...slip, status: "CANCELLED" };
+      }
+
+      setSlips((current) =>
+        current.map((item) =>
+          String(item.id) === String(slip.id)
+            ? updatedSlip && typeof updatedSlip === "object"
+              ? updatedSlip
+              : { ...item, status: "CANCELLED" }
+            : item
+        )
+      );
+      notifySuccess("Salary slip cancelled");
+    } catch (err) {
+      const detail =
+        (typeof err.data === "string" && err.data) ||
+        err.data?.message ||
+        err.data?.responseMessage ||
+        err.message ||
+        "Failed to cancel salary slip";
+      setSlipCancellationError(detail);
+      notifyError(detail);
+    } finally {
+      setCancellingSlipId(null);
     }
   };
 
@@ -407,7 +463,48 @@ export default function PayrollPage() {
             </div>
           )}
 
-          {processResult?.payroll && (
+          {processResult && (
+            <div className="mt-4 bg-white rounded-xl shadow border border-gray-200 p-6">
+              <h4 className="text-base font-bold text-gray-700 uppercase mb-4">
+                Payroll Processing Summary
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-gray-50 rounded-lg border border-gray-200 px-4 py-3">
+                  <p className="text-xs text-gray-500 font-semibold">New Salary Slips Generated</p>
+                  <p className="text-lg font-bold text-gray-800">
+                    {processResult.newSalarySlipsGenerated ??
+                      processResult.payroll?.totalEmployees ??
+                      0}
+                  </p>
+                </div>
+                <div className="bg-gray-50 rounded-lg border border-gray-200 px-4 py-3">
+                  <p className="text-xs text-gray-500 font-semibold">Active Employees Skipped</p>
+                  <p className="text-lg font-bold text-gray-800">
+                    {processResult.employeesSkipped ?? 0}
+                  </p>
+                </div>
+              </div>
+
+              {Array.isArray(processResult.errors) && processResult.errors.length > 0 && (
+                <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
+                  <p className="text-sm font-bold text-red-700 mb-2">Processing Errors</p>
+                  <ul className="list-disc pl-5 space-y-1 text-sm text-red-700">
+                    {processResult.errors.map((error, index) => (
+                      <li key={index}>
+                        {typeof error === "string"
+                          ? error
+                          : error?.message || error?.error || JSON.stringify(error)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {processResult?.payroll &&
+            (!Array.isArray(processResult.errors) ||
+              processResult.errors.length === 0) && (
             <div className="mt-4 bg-white rounded-xl shadow border border-gray-200 p-6">
               <h4 className="text-base font-bold text-gray-700 uppercase mb-4 flex items-center">
                 <FaMoneyCheckAlt className="mr-2" style={{ color: "#10b981", fontSize: "14px" }} />
@@ -512,6 +609,12 @@ export default function PayrollPage() {
             </div>
           )}
 
+          {slipCancellationError && (
+            <div className="mb-4 rounded-lg px-4 py-3 text-sm font-semibold" style={ALERT_STYLES.error}>
+              {slipCancellationError}
+            </div>
+          )}
+
           {/* Slips Table */}
           <div className="bg-white rounded-lg shadow overflow-hidden">
             <div className="overflow-x-auto">
@@ -553,9 +656,19 @@ export default function PayrollPage() {
                             <FaEye />
                           </button>
                           {s.status === "GENERATED" && (
-                            <button onClick={() => openPayModal({ type: "SINGLE", slip: s })} className="text-emerald-500 hover:text-emerald-700" title="Pay Salary">
-                              <FaMoneyCheckAlt />
-                            </button>
+                            <>
+                              <button onClick={() => openPayModal({ type: "SINGLE", slip: s })} className="text-emerald-500 hover:text-emerald-700" title="Pay Salary">
+                                <FaMoneyCheckAlt />
+                              </button>
+                              <button
+                                onClick={() => handleCancelSalarySlip(s)}
+                                disabled={cancellingSlipId === s.id}
+                                className="text-red-500 hover:text-red-700 disabled:opacity-50"
+                                title="Cancel Salary Slip"
+                              >
+                                <FaBan />
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>

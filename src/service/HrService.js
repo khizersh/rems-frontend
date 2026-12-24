@@ -312,6 +312,10 @@ export const cancelPayroll = async (payrollId) => {
   return httpService.put(`/hr/payroll/cancel/${payrollId}`, {});
 };
 
+export const cancelSalarySlip = async (slipId) => {
+  return httpService.put(`/hr/payroll/salary-slip/cancel/${slipId}`);
+};
+
 // ─── DASHBOARD & ANALYTICS APIs ─────────────────────────
 
 export const getHRDashboard = async (orgId) => {

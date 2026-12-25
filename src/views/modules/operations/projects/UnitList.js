@@ -46,6 +46,7 @@ export default function UnitList() {
     paymentPlanType: "ONE-TIME-PAYMENT",
     roomCount: 0,
     bathroomCount: 0,
+    costAllocationWeight: 1,
     paymentSchedule: {
       durationInMonths: 0,
       actualAmount: 0,
@@ -194,7 +195,15 @@ export default function UnitList() {
 
       console.log("data :: ", data);
 
-      setUnit(data);
+      setUnit({
+        ...data,
+        costAllocationWeight:
+          data?.costAllocationWeight === null ||
+          data?.costAllocationWeight === undefined ||
+          data?.costAllocationWeight === ""
+            ? 1
+            : data.costAllocationWeight,
+      });
       toggleAdd();
     } catch (err) {
       notifyError(err.message, err.data, 4000);
@@ -291,6 +300,15 @@ export default function UnitList() {
     if ((!unit.bathroomCount || unit.bathroomCount <= 0) && unit.unitType == "APARTMENT") {
       errors.bathroomCount = "Bathroom Count must be greater than 0";
     }
+    if (
+      unit.costAllocationWeight === "" ||
+      unit.costAllocationWeight === null ||
+      unit.costAllocationWeight === undefined ||
+      Number(unit.costAllocationWeight) <= 0
+    ) {
+      errors.costAllocationWeight =
+        "Cost Allocation Weight must be greater than 0";
+    }
 
     if (Object.keys(errors).length > 0) {
       notifyError("Please fix validation errors", Object.values(errors).join(", "), 4000);
@@ -299,7 +317,15 @@ export default function UnitList() {
     }
 
     try {
-      const response = await httpService.post(`/unit/addOrUpdate`, unit);
+      const response = await httpService.post(`/unit/addOrUpdate`, {
+        ...unit,
+        costAllocationWeight:
+          unit.costAllocationWeight === "" ||
+          unit.costAllocationWeight === null ||
+          unit.costAllocationWeight === undefined
+            ? 1
+            : Number(unit.costAllocationWeight),
+      });
       const data = await response.data;
 
       notifySuccess(response.responseMessage, 4000);
@@ -575,6 +601,20 @@ export default function UnitList() {
                         </option>
                       ))}
                     </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      Cost Allocation Weight
+                    </label>
+                    <input
+                      type="number"
+                      name="costAllocationWeight"
+                      min="0.0001"
+                      step="any"
+                      className="w-full p-2 border rounded-lg text-sm"
+                      onChange={(e) => onChangeUnit(e)}
+                      value={unit.costAllocationWeight ?? 1}
+                    />
                   </div>
                 </div>
               </div>

@@ -104,6 +104,7 @@ export default function ProjectUpdate() {
       unitType: "APARTMENT",
       roomCount: 0,
       bathroomCount: 0,
+      costAllocationWeight: 1,
       paymentPlanType: "ONE_TIME_PAYMENT",
       paymentSchedule: {
         durationInMonths: 0,
@@ -381,13 +382,41 @@ export default function ProjectUpdate() {
 
   const updateProject = async (e) => {
     e.preventDefault();
+    const invalidCostWeight = (floors || []).some((floor) =>
+      (floor.unitList || []).some(
+        (unit) =>
+          unit.costAllocationWeight === "" ||
+          unit.costAllocationWeight === null ||
+          unit.costAllocationWeight === undefined ||
+          Number(unit.costAllocationWeight) <= 0,
+      ),
+    );
+    if (invalidCostWeight) {
+      notifyError(
+        "Invalid Cost Allocation Weight",
+        "Cost Allocation Weight must be greater than 0",
+        4000,
+      );
+      return;
+    }
     const requestBody = { ...project };
     delete requestBody.purchasingAmount;
     delete requestBody.registrationAmount;
     delete requestBody.constructionAmount;
     delete requestBody.additionalAmount;
     delete requestBody.totalAmount;
-    requestBody.floorList = floors;
+    requestBody.floorList = (floors || []).map((floor) => ({
+      ...floor,
+      unitList: (floor.unitList || []).map((unit) => ({
+        ...unit,
+        costAllocationWeight:
+          unit.costAllocationWeight === "" ||
+          unit.costAllocationWeight === null ||
+          unit.costAllocationWeight === undefined
+            ? 1
+            : Number(unit.costAllocationWeight),
+      })),
+    }));
     requestBody.floors = floors.length;
     const organization = JSON.parse(localStorage.getItem("organization")) || {};
     requestBody.organizationId = organization.organizationId;
@@ -423,7 +452,17 @@ export default function ProjectUpdate() {
         // Loop through each unit of the floor
         const updatedUnits = floor?.unitList?.map((unit) => {
           const schedule = unit?.paymentSchedule;
-          if (!schedule) return unit;
+          if (!schedule) {
+            return {
+              ...unit,
+              costAllocationWeight:
+                unit?.costAllocationWeight === null ||
+                unit?.costAllocationWeight === undefined ||
+                unit?.costAllocationWeight === ""
+                  ? 1
+                  : unit.costAllocationWeight,
+            };
+          }
 
           // Parse all numeric values safely
           const actualAmount = parseFloat(schedule?.actualAmount) || 0;
@@ -465,6 +504,12 @@ export default function ProjectUpdate() {
           // ✅ Update schedule
           return {
             ...unit,
+            costAllocationWeight:
+              unit?.costAllocationWeight === null ||
+              unit?.costAllocationWeight === undefined ||
+              unit?.costAllocationWeight === ""
+                ? 1
+                : unit.costAllocationWeight,
             paymentSchedule: {
               ...schedule,
               unitCost,
@@ -910,6 +955,31 @@ export default function ProjectUpdate() {
                                     </option>
                                   ))}
                                 </select>
+                              </div>
+                            </div>
+                            <div className="w-full lg:w-4/12 px-4">
+                              <div className="relative w-full mb-3">
+                                <label
+                                  className="block uppercase text-blueGray-500 text-xs font-bold mb-2"
+                                  htmlFor="costAllocationWeight"
+                                >
+                                  Cost Allocation Weight
+                                </label>
+                                <input
+                                  id="costAllocationWeight"
+                                  type="number"
+                                  name="costAllocationWeight"
+                                  min="0.0001"
+                                  step="any"
+                                  className="px-3 py-3 placeholder-blueGray-300 text-blueGray-500 bg-white rounded-lg text-sm focus:outline-none focus:ring w-full ease-linear transition-all duration-150"
+                                  onChange={(e) =>
+                                    changeUnitFields(floorIndex, unitIndex, e)
+                                  }
+                                  value={
+                                    floors[floorIndex].unitList[unitIndex]
+                                      .costAllocationWeight ?? 1
+                                  }
+                                />
                               </div>
                             </div>
                           </div>

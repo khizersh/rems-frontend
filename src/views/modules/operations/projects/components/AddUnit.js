@@ -29,6 +29,7 @@ const AddUnit = ({
     paymentPlanType: "ONE-TIME-PAYMENT",
     roomCount: 0,
     bathroomCount: 0,
+    costAllocationWeight: 1,
     paymentSchedule: {
       durationInMonths: 0,
       actualAmount: 0,
@@ -104,9 +105,30 @@ const AddUnit = ({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (
+      unit.costAllocationWeight === "" ||
+      unit.costAllocationWeight === null ||
+      unit.costAllocationWeight === undefined ||
+      Number(unit.costAllocationWeight) <= 0
+    ) {
+      notifyError(
+        "Invalid Cost Allocation Weight",
+        "Cost Allocation Weight must be greater than 0",
+        4000,
+      );
+      return;
+    }
     setLoading(true);
     try {
-      const response = await httpService.post(`/unit/addOrUpdate`, unit);
+      const response = await httpService.post(`/unit/addOrUpdate`, {
+        ...unit,
+        costAllocationWeight:
+          unit.costAllocationWeight === "" ||
+          unit.costAllocationWeight === null ||
+          unit.costAllocationWeight === undefined
+            ? 1
+            : Number(unit.costAllocationWeight),
+      });
       notifySuccess(response.responseMessage, 4000);
       await fetchUnitList();
       toggleAdd();
@@ -227,6 +249,20 @@ const AddUnit = ({
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Cost Allocation Weight
+                </label>
+                <input
+                  type="number"
+                  name="costAllocationWeight"
+                  min="0.0001"
+                  step="any"
+                  className="w-full p-2 border rounded-lg text-sm"
+                  onChange={(e) => onChangeUnit(e)}
+                  value={unit.costAllocationWeight ?? 1}
+                />
               </div>
             </div>
           </div>

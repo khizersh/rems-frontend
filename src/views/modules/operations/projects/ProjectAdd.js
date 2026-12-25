@@ -120,6 +120,7 @@ export default function AddProject() {
       unitType: "APARTMENT",
       roomCount: 0,
       bathroomCount: 0,
+      costAllocationWeight: 1,
       paymentPlanType: "ONE_TIME_PAYMENT",
       paymentSchedule: {
         durationInMonths: 0,
@@ -455,11 +456,28 @@ export default function AddProject() {
 
   const createProject = async (e) => {
     e.preventDefault();
-
     if (!validateProjectInputs()) {
       notifyError(
         "Please fix validation errors before submitting.",
         null,
+        4000,
+      );
+      return;
+    }
+
+    const invalidCostWeight = (floors || []).some((floor) =>
+      (floor.unitList || []).some(
+        (unit) =>
+          unit.costAllocationWeight === "" ||
+          unit.costAllocationWeight === null ||
+          unit.costAllocationWeight === undefined ||
+          Number(unit.costAllocationWeight) <= 0,
+      ),
+    );
+    if (invalidCostWeight) {
+      notifyError(
+        "Invalid Cost Allocation Weight",
+        "Cost Allocation Weight must be greater than 0",
         4000,
       );
       return;
@@ -480,6 +498,18 @@ export default function AddProject() {
 
     const organization = JSON.parse(localStorage.getItem("organization")) || {};
     requestBody.organizationId = organization.organizationId;
+    requestBody.floorList = (floors || []).map((floor) => ({
+      ...floor,
+      unitList: (floor.unitList || []).map((unit) => ({
+        ...unit,
+        costAllocationWeight:
+          unit.costAllocationWeight === "" ||
+          unit.costAllocationWeight === null ||
+          unit.costAllocationWeight === undefined
+            ? 1
+            : Number(unit.costAllocationWeight),
+      })),
+    }));
 
     setLoading(true);
     try {
@@ -1010,6 +1040,25 @@ export default function AddProject() {
                                       </option>
                                     ))}
                                   </select>
+                                </div>
+                                <div>
+                                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                                    Cost Allocation Weight
+                                  </label>
+                                  <input
+                                    type="number"
+                                    name="costAllocationWeight"
+                                    min="0.0001"
+                                    step="any"
+                                    className="w-full p-2 border rounded-lg text-sm"
+                                    onChange={(e) =>
+                                      changeUnitFields(floorIndex, unitIndex, e)
+                                    }
+                                    value={
+                                      floors[floorIndex].unitList[unitIndex]
+                                        .costAllocationWeight ?? 1
+                                    }
+                                  />
                                 </div>
                               </div>
                             </div>

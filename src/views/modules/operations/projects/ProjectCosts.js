@@ -48,6 +48,7 @@ export default function ProjectCosts() {
     useContext(MainContext);
   const organizationId = getOrganizationId();
   const [summary, setSummary] = useState(null);
+  const [costAllocationPreview, setCostAllocationPreview] = useState(null);
   const [costs, setCosts] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [page, setPage] = useState(0);
@@ -86,6 +87,16 @@ export default function ProjectCosts() {
       notifyError(error.message, error.data, 4000);
     } finally {
       setLoading(false);
+    }
+
+    try {
+      const allocationResponse = await httpService.get(
+        `/project/cost-allocation-preview/${projectId}/${organizationId}`,
+      );
+      setCostAllocationPreview(allocationResponse.data || null);
+    } catch (error) {
+      setCostAllocationPreview(null);
+      notifyError(error.message, error.data, 4000);
     }
   };
 
@@ -391,6 +402,68 @@ export default function ProjectCosts() {
           </div>
         ))}
       </div>
+
+      {costAllocationPreview && (
+        <div className="bg-white rounded-xl shadow-lg border border-gray-200 mb-5">
+          <div className="p-6">
+            <h3 className="text-sm font-bold text-slate-700 mb-4">
+              Unit Cost Allocation Preview
+            </h3>
+            {costAllocationPreview.accountantReviewRequired && (
+              <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+                {costAllocationPreview.accountantReviewMessage ||
+                  "Accountant review is required before allocation."}
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+              {[
+                ["Capitalized Project Cost", costAllocationPreview.capitalizedProjectCost],
+                ["Recognized Cost of Sales", costAllocationPreview.recognizedCostOfSales],
+                ["Remaining Unrecognized Cost", costAllocationPreview.remainingUnrecognizedCost],
+                ["Eligible Total Weight", costAllocationPreview.eligibleTotalWeight],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg bg-slate-50 border p-3">
+                  <div className="text-xs text-slate-500">{label}</div>
+                  <div className="mt-1 font-bold text-slate-700">
+                    {Number(value || 0).toLocaleString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-slate-500 mb-3">
+              Preview values are indicative until completion and may shift with project costs or eligible unit weights.
+            </p>
+            {costAllocationPreview.units?.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2 text-left">Unit</th>
+                      <th className="px-3 py-2 text-right">Weight</th>
+                      <th className="px-3 py-2 text-center">Eligible</th>
+                      <th className="px-3 py-2 text-right">Preview Allocated Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {costAllocationPreview.units.map((unit) => (
+                      <tr key={unit.unitId} className="border-t">
+                        <td className="px-3 py-2">{unit.serialNo || unit.unitId}</td>
+                        <td className="px-3 py-2 text-right">{unit.costAllocationWeight}</td>
+                        <td className="px-3 py-2 text-center">
+                          {unit.eligibleForAllocation ? "Yes" : "No"}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          {Number(unit.previewAllocatedCost || 0).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <form
         onSubmit={createCost}

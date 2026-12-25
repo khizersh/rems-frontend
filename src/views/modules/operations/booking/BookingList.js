@@ -18,7 +18,7 @@ import "../../../../assets/styles/custom/uploadImage.css";
 import "../../../../assets/styles/projects/project.css";
 
 export default function BookingList() {
-  const { loading, setLoading, notifyError, setBackdrop, backdrop } =
+  const { loading, setLoading, notifyError, notifySuccess, setBackdrop, backdrop } =
     useContext(MainContext);
   const history = useHistory();
 
@@ -304,8 +304,35 @@ export default function BookingList() {
   };
 
   const handleMarkComplete = async (booking) => {
+    let allocationPreview = null;
+    let previewAllocatedCost = null;
+    const organization =
+      JSON.parse(localStorage.getItem("organization") || "{}");
+    const projectId = booking?.projectId;
+    if (projectId && organization?.organizationId) {
+      try {
+        const response = await httpService.get(
+          `/project/cost-allocation-preview/${projectId}/${organization.organizationId}`,
+        );
+        allocationPreview = response?.data || null;
+        previewAllocatedCost =
+          allocationPreview?.units?.find(
+            (unit) =>
+              String(unit.unitId) === String(booking?.unitId),
+          )?.previewAllocatedCost;
+      } catch (error) {
+        notifyError(error.message, error.data, 4000);
+      }
+    }
+
+    const unitLabel =
+      booking?.unitSerial || booking?.unit?.serialNo || booking?.unitId || "—";
+    const allocationText =
+      previewAllocatedCost !== undefined && previewAllocatedCost !== null
+        ? `\nIndicative preview allocation: Rs ${Number(previewAllocatedCost).toLocaleString()}`
+        : "";
     const confirmed = window.confirm(
-      `Are you sure you want to mark this booking as complete? No further payments will be allowed.`
+      `Mark booking complete for unit ${unitLabel}?${allocationText}\nNo further payments will be allowed.`
     );
     if (!confirmed) return;
 
@@ -316,6 +343,13 @@ export default function BookingList() {
         bookingComplete: true,
       });
       if (response?.responseCode === "0000") {
+        const recognized = response?.data?.costOfSalesRecognized;
+        notifySuccess(
+          recognized !== undefined && recognized !== null
+            ? `Booking completed. Cost of Sales recognized: Rs ${Number(recognized).toLocaleString()}`
+            : "Booking completed successfully.",
+          4000,
+        );
         fetchBookingList();
       }
     } catch (err) {
@@ -327,7 +361,7 @@ export default function BookingList() {
 
   const handleReopenBooking = async (booking) => {
     const confirmed = window.confirm(
-      `Are you sure you want to reopen this booking? Payments will be allowed again.`
+      `Reopen this booking? This will reverse previously recognized Cost of Sales. Payments will be allowed again.`
     );
     if (!confirmed) return;
 
@@ -338,6 +372,20 @@ export default function BookingList() {
         bookingComplete: false,
       });
       if (response?.responseCode === "0000") {
+        const reversed = response?.data?.costOfSalesReversed;
+        const reversalJournalId =
+          response?.data?.costOfSalesReversalJournalEntryId;
+        const reversalMessage =
+          reversed !== undefined && reversed !== null
+            ? ` Cost of Sales reversed: Rs ${Number(reversed).toLocaleString()}`
+            : "";
+        const journalMessage = reversalJournalId
+          ? ` Reversal journal reference: ${reversalJournalId}`
+          : "";
+        notifySuccess(
+          `Booking reopened.${reversalMessage}${journalMessage}`,
+          4000,
+        );
         fetchBookingList();
       }
     } catch (err) {
